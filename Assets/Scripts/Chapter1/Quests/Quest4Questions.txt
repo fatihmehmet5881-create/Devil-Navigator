@@ -1,0 +1,20 @@
+What is 7 * 8 - 6? | 48 | 50 | 52 | 2
+Which binary number equals decimal 5? | 101 | 110 | 100 | 1
+How many bits are in one byte? | 4 | 8 | 16 | 2
+What is the next number: 2, 4, 8, 16, ...? | 24 | 30 | 32 | 3
+In Minecraft, which tool mines obsidian? | Iron Pickaxe | Diamond Pickaxe | Gold Pickaxe | 2
+What does CPU stand for? | Central Processing Unit | Core Program Utility | Control Power Unit | 1
+What is the square root of 144? | 11 | 12 | 14 | 2
+In the RGB color model, what does G stand for? | Gray | Gold | Green | 3
+If 3x + 5 = 20, what is x? | 5 | 6 | 4 | 1
+How many squares are on a standard chessboard? | 48 | 64 | 72 | 2
+Which data structure works as LIFO? | Queue | Array | Stack | 3
+What is 15% of 200? | 30 | 25 | 35 | 1
+In Unity, which axis points upward? | X | Y | Z | 2
+What is the result of (true && false)? | true | false | null | 2
+A triangle has 90 and 45 degree angles. What is the third? | 35 | 55 | 45 | 3
+Which protocol is used for secure web browsing? | HTTPS | FTP | SMTP | 1
+How many players are on a standard Valorant team? | 4 | 5 | 6 | 2
+What is 2 to the power of 6? | 32 | 48 | 64 | 3
+What does RAM stand for? | Random Access Memory | Read Action Module | Rapid Array Memory | 1
+All Bloops are Razzies and all Razzies are Lazzies. Are all Bloops Lazzies? | No | Yes | Only half | 2
