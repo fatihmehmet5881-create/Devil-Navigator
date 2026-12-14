@@ -1,0 +1,19 @@
+# Names inside square brackets are dialogue IDs.
+# Each line below an ID is displayed sequentially when pressing Space or Left Click.
+
+[Quest0_Intro]
+System online. Welcome to navigation calibration.
+Follow the blue path ahead and stop at the designated checkpoint.
+Do not deviate from your assigned route.
+
+[Quest1_Start]
+You have entered the first evaluation chamber.
+Sort the cargo units into their matching slots to unlock the exit door.
+
+[Quest9_Trap]
+You cannot leave without completing the task.
+Return to your position and execute the order.
+
+[Quest9_Escape]
+What are you doing? That path is not authorized.
+Stop immediately. Return to the test chamber.
