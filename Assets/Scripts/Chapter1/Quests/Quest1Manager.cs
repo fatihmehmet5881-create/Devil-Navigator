@@ -23,6 +23,10 @@ public class Quest1Manager : MonoBehaviour
     [SerializeField] private AudioClip[] distractionClips;
     [SerializeField] private TextMeshProUGUI subtitleText;
 
+    [Header("Companion Dialogues")]
+    [SerializeField] private string failDialogueId = "Quest1_Fail";
+    [SerializeField] private string completeDialogueId = "Quest1_Complete";
+
     [Header("Exit Door")]
     [SerializeField] private RoomExitDoor exitDoor;
 
@@ -32,6 +36,7 @@ public class Quest1Manager : MonoBehaviour
     private Quaternion lastRotation;
     private bool isWaitingInside = false;
     private bool isCompleted = false;
+    private bool isHandlingFail = false;
     private Coroutine subtitleCoroutine;
 
     void OnEnable()
@@ -45,7 +50,7 @@ public class Quest1Manager : MonoBehaviour
 
     void Update()
     {
-        if (isCompleted) return;
+        if (isCompleted || isHandlingFail) return;
         if (checkpoints == null || checkpoints.Length == 0 || playerTransform == null) return;
 
         Transform target = checkpoints[currentIndex];
@@ -118,6 +123,11 @@ public class Quest1Manager : MonoBehaviour
         {
             isCompleted = true;
             if (exitDoor != null) exitDoor.OpenDoor();
+
+            if (!string.IsNullOrWhiteSpace(completeDialogueId) && CompanionDialogueManager.Instance != null)
+            {
+                CompanionDialogueManager.Instance.StartDialogue(completeDialogueId);
+            }
             return;
         }
 
@@ -126,15 +136,38 @@ public class Quest1Manager : MonoBehaviour
 
     private void FailAndRespawn()
     {
+        if (isHandlingFail) return;
+
+        isHandlingFail = true;
         isWaitingInside = false;
         smoothedTurnSpeed = 0f;
         if (distractionAudioSource != null) distractionAudioSource.Stop();
 
+        bool dialogueStarted =
+            !string.IsNullOrWhiteSpace(failDialogueId) &&
+            CompanionDialogueManager.Instance != null &&
+            CompanionDialogueManager.Instance.StartDialogue(failDialogueId, ExecuteRespawnAndReset);
+
+        if (!dialogueStarted)
+        {
+            ExecuteRespawnAndReset();
+
+            if (subtitleText != null)
+            {
+                if (subtitleCoroutine != null) StopCoroutine(subtitleCoroutine);
+                subtitleCoroutine = StartCoroutine(ShowFailSubtitle());
+            }
+        }
+    }
+
+    private void ExecuteRespawnAndReset()
+    {
         if (playerTransform != null && respawnPoint != null)
         {
             NavMeshAgent agent = playerTransform.GetComponent<NavMeshAgent>();
             if (agent != null)
             {
+                if (agent.isOnNavMesh) agent.ResetPath();
                 agent.Warp(respawnPoint.position);
             }
             else
@@ -146,12 +179,6 @@ public class Quest1Manager : MonoBehaviour
         }
 
         ResetQuestState();
-
-        if (subtitleText != null)
-        {
-            if (subtitleCoroutine != null) StopCoroutine(subtitleCoroutine);
-            subtitleCoroutine = StartCoroutine(ShowFailSubtitle());
-        }
     }
 
     private IEnumerator ShowFailSubtitle()
@@ -168,6 +195,7 @@ public class Quest1Manager : MonoBehaviour
         smoothedTurnSpeed = 0f;
         isWaitingInside = false;
         isCompleted = false;
+        isHandlingFail = false;
 
         if (exitDoor != null) exitDoor.CloseDoor();
 

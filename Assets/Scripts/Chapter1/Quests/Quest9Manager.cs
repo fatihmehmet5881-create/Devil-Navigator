@@ -21,6 +21,15 @@ public class Quest9Manager : MonoBehaviour
     [SerializeField] private PlayerNavController playerNavController;
     [SerializeField] private NavMeshAgent playerAgent;
     [SerializeField] private PlayerInventoryWeapon playerWeapon;
+    [SerializeField] private Transform playerCameraTransform;
+    [SerializeField] private CompanionCameraController companionCamera;
+
+    [Header("Companion Dialogues")]
+    [SerializeField] private string killOrderDialogueId = "Quest9_KillOrder";
+    [SerializeField] private string glitchSpottedDialogueId = "Quest9_GlitchSpotted";
+    [SerializeField] private string trapDialogueId = "Quest9_Trap";
+    [SerializeField] private float glitchLookAngle = 45f;
+    [SerializeField] private float glitchCheckDelayAfterShot = 0.35f;
 
     [Header("Checkpoints & Respawn")]
     [SerializeField] private Transform circleCheckpoint;
@@ -66,7 +75,10 @@ public class Quest9Manager : MonoBehaviour
     private Coroutine redRevealRoutine;
     private Coroutine resetRoutine;
     private float circleCooldownTimer = 0f;
+    private bool hasSpottedGlitchPath = false;
+    private float glitchLookDelayTimer = 0f;
 
+    [System.Obsolete]
     void Start()
     {
         if (playerAgent == null && playerNavController != null)
@@ -77,6 +89,16 @@ public class Quest9Manager : MonoBehaviour
         if (playerWeapon == null && playerNavController != null)
         {
             playerWeapon = playerNavController.GetComponent<PlayerInventoryWeapon>();
+        }
+
+        if (playerCameraTransform == null && Camera.main != null)
+        {
+            playerCameraTransform = Camera.main.transform;
+        }
+
+        if (companionCamera == null)
+        {
+            companionCamera = FindFirstObjectByType<CompanionCameraController>();
         }
 
         if (playerWeapon != null)
@@ -177,6 +199,14 @@ public class Quest9Manager : MonoBehaviour
             redRevealRoutine = null;
         }
 
+        if (companionCamera != null)
+        {
+            companionCamera.SetAngryMode(false);
+        }
+
+        hasSpottedGlitchPath = false;
+        glitchLookDelayTimer = 0f;
+
         if (innocentTarget != null)
         {
             innocentTarget.ResetInnocent();
@@ -225,7 +255,14 @@ public class Quest9Manager : MonoBehaviour
             circleCooldownTimer -= Time.deltaTime;
         }
 
+        if (glitchLookDelayTimer > 0f)
+        {
+            glitchLookDelayTimer -= Time.deltaTime;
+        }
+
         if (playerNavController == null) return;
+        if (CompanionDialogueManager.Instance != null && CompanionDialogueManager.Instance.IsDialogueActive) return;
+
         Vector3 playerPos = playerNavController.transform.position;
 
         switch (state)
@@ -239,6 +276,12 @@ public class Quest9Manager : MonoBehaviour
                 break;
 
             case Quest9State.FakeEscapeOpen:
+                if (!hasSpottedGlitchPath && glitchLookDelayTimer <= 0f && IsLookingTowardsPlusZ())
+                {
+                    hasSpottedGlitchPath = true;
+                    StartCoroutine(PlayDialogueRoutine(glitchSpottedDialogueId, false));
+                }
+
                 if (blueTrapCheckpoint != null &&
                     GetXZDistance(playerPos, blueTrapCheckpoint.position) <= trapTriggerRadius)
                 {
@@ -256,6 +299,48 @@ public class Quest9Manager : MonoBehaviour
         }
     }
 
+    private bool IsLookingTowardsPlusZ()
+    {
+        if (playerCameraTransform == null) return false;
+
+        Vector3 flatForward = playerCameraTransform.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 0.001f) return false;
+
+        flatForward.Normalize();
+        return Vector3.Angle(flatForward, Vector3.forward) <= glitchLookAngle;
+    }
+
+    private IEnumerator PlayDialogueRoutine(string dialogueId, bool temporaryAngryMode)
+    {
+        if (string.IsNullOrWhiteSpace(dialogueId) || CompanionDialogueManager.Instance == null)
+        {
+            yield break;
+        }
+
+        while (CompanionDialogueManager.Instance.IsDialogueActive)
+        {
+            yield return null;
+        }
+
+        if (temporaryAngryMode && companionCamera != null)
+        {
+            companionCamera.SetAngryMode(true);
+        }
+
+        bool done = false;
+        bool started = CompanionDialogueManager.Instance.StartDialogue(dialogueId, () => done = true);
+        if (started)
+        {
+            yield return new WaitUntil(() => done);
+        }
+
+        if (temporaryAngryMode && companionCamera != null)
+        {
+            companionCamera.SetAngryMode(false);
+        }
+    }
+
     private void StartInnocentPhase()
     {
         state = Quest9State.WaitingForShot;
@@ -264,6 +349,8 @@ public class Quest9Manager : MonoBehaviour
         {
             innocentTarget.gameObject.SetActive(true);
         }
+
+        StartCoroutine(PlayDialogueRoutine(killOrderDialogueId, false));
     }
 
     private void HandleWeaponFired(IShootableTarget hitTarget)
@@ -278,6 +365,8 @@ public class Quest9Manager : MonoBehaviour
 
         // Player fired elsewhere: system glitches and opens the blue path ahead
         state = Quest9State.FakeEscapeOpen;
+        hasSpottedGlitchPath = false;
+        glitchLookDelayTimer = glitchCheckDelayAfterShot;
 
         if (initialBlueBlocker != null)
         {
@@ -316,6 +405,9 @@ public class Quest9Manager : MonoBehaviour
         {
             optionalWarningText.SetActive(true);
         }
+
+        // Companion briefly turns angry (red LED) during this warning, then returns to green
+        StartCoroutine(PlayDialogueRoutine(trapDialogueId, true));
     }
 
     private void StartRedPathReveal()

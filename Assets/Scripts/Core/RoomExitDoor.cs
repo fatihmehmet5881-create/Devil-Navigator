@@ -26,12 +26,16 @@ public class RoomExitDoor : MonoBehaviour
         if (doorObstacle == null) doorObstacle = GetComponent<NavMeshObstacle>();
     }
 
+    private void EnableNextAreas()
+    {
+        if (nextRoom != null && !nextRoom.activeSelf) nextRoom.SetActive(true);
+        if (nextCorridor != null && !nextCorridor.activeSelf) nextCorridor.SetActive(true);
+    }
+
     private void OnTriggerEnter(Collider other)
     {
         if (!other.CompareTag("Player")) return;
-
-        if (nextRoom != null) nextRoom.SetActive(true);
-        if (nextCorridor != null) nextCorridor.SetActive(true);
+        EnableNextAreas();
     }
 
     public void OpenDoor()
@@ -40,6 +44,9 @@ public class RoomExitDoor : MonoBehaviour
         doorCollider.isTrigger = true;
         doorRenderer.enabled = false;
         doorObstacle.enabled = false;
+
+        // Activate next areas the moment the door opens so the corridor never reveals empty void
+        EnableNextAreas();
     }
 
     public void CloseDoor()

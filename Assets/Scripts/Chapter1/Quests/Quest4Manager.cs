@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 public class Quest4Manager : MonoBehaviour
 {
@@ -29,6 +30,15 @@ public class Quest4Manager : MonoBehaviour
     [SerializeField] private MonoBehaviour[] scriptsToDisableDuringCutscene;
     [SerializeField] private Transform respawnPoint;
     [SerializeField] private Transform stage2RespawnPoint;
+
+    [Header("Companion Dialogues")]
+    [SerializeField] private string stage1StartDialogueId = "Quest4_Stage1Start";
+    [SerializeField] private string stage1WrongDialogueId = "Quest4_Stage1Wrong";
+    [SerializeField] private string stage2StartDialogueId = "Quest4_Stage2Start";
+    [SerializeField] private string stage2WrongDialogueId = "Quest4_Stage2Wrong";
+    [SerializeField] private string stage3StartDialogueId = "Quest4_Stage3Start";
+    [SerializeField] private string completeDialogueId = "Quest4_Complete";
+    [SerializeField] private bool playIntroDialoguesOnlyOnce = true;
 
     [Header("Terminal & Input")]
     [SerializeField] private TMP_Text terminalScreenText;
@@ -95,6 +105,9 @@ public class Quest4Manager : MonoBehaviour
     private int lastQuestionIndex = -1;
     private QuizQuestion currentQuestion;
 
+    private bool hasPlayedStage1Start = false;
+    private bool hasPlayedStage2Start = false;
+
     void Awake()
     {
         if (mainCamera == null) mainCamera = Camera.main;
@@ -112,6 +125,8 @@ public class Quest4Manager : MonoBehaviour
         StopAllCoroutines();
         if (questionPool.Count == 0) ParseQuestions();
         CacheInitialState();
+        hasPlayedStage1Start = false;
+        hasPlayedStage2Start = false;
         ResetQuestState();
     }
 
@@ -216,6 +231,7 @@ public class Quest4Manager : MonoBehaviour
     void Update()
     {
         if (playerTransform == null || isBusy) return;
+        if (CompanionDialogueManager.Instance != null && CompanionDialogueManager.Instance.IsDialogueActive) return;
 
         if (currentStage == 0 && startCheckpoint != null)
         {
@@ -223,7 +239,7 @@ public class Quest4Manager : MonoBehaviour
             Vector2 cpXZ = new Vector2(startCheckpoint.position.x, startCheckpoint.position.z);
             if (Vector2.Distance(playerXZ, cpXZ) <= checkpointRadius)
             {
-                StartStage1();
+                StartCoroutine(StartStage1Routine());
             }
         }
         else if (currentStage == 1 || currentStage == 2)
@@ -239,6 +255,26 @@ public class Quest4Manager : MonoBehaviour
                 jumpscareTriggered = true;
                 StartCoroutine(RunJumpscareRoutine());
             }
+        }
+    }
+
+    private IEnumerator PlayDialogueAndWait(string dialogueId)
+    {
+        if (string.IsNullOrWhiteSpace(dialogueId) || CompanionDialogueManager.Instance == null)
+        {
+            yield break;
+        }
+
+        while (CompanionDialogueManager.Instance.IsDialogueActive)
+        {
+            yield return null;
+        }
+
+        bool done = false;
+        bool started = CompanionDialogueManager.Instance.StartDialogue(dialogueId, () => done = true);
+        if (started)
+        {
+            yield return new WaitUntil(() => done);
         }
     }
 
@@ -267,8 +303,9 @@ public class Quest4Manager : MonoBehaviour
         }
     }
 
-    private void StartStage1()
+    private IEnumerator StartStage1Routine()
     {
+        isBusy = true;
         currentStage = 1;
         SetScreenText(stage1Message);
         SetActiveButtonCount(5);
@@ -284,6 +321,14 @@ public class Quest4Manager : MonoBehaviour
                 }
             }
         }
+
+        if (!playIntroDialoguesOnlyOnce || !hasPlayedStage1Start)
+        {
+            hasPlayedStage1Start = true;
+            yield return StartCoroutine(PlayDialogueAndWait(stage1StartDialogueId));
+        }
+
+        isBusy = false;
     }
 
     private IEnumerator EvaluateStage1Choice(int choice)
@@ -307,6 +352,7 @@ public class Quest4Manager : MonoBehaviour
         }
         else
         {
+            yield return StartCoroutine(PlayDialogueAndWait(stage1WrongDialogueId));
             WarpPlayer(respawnPoint);
             ResetQuestState();
         }
@@ -341,6 +387,13 @@ public class Quest4Manager : MonoBehaviour
         }
 
         PickAndDisplayRandomQuestion();
+
+        if (!playIntroDialoguesOnlyOnce || !hasPlayedStage2Start)
+        {
+            hasPlayedStage2Start = true;
+            yield return StartCoroutine(PlayDialogueAndWait(stage2StartDialogueId));
+        }
+
         isBusy = false;
     }
 
@@ -390,11 +443,13 @@ public class Quest4Manager : MonoBehaviour
         {
             SetObjectsActive(stage2Paths, false);
             if (stage2GatesGroup != null) stage2GatesGroup.SetActive(false);
-            StartStage3();
+            yield return StartCoroutine(StartStage3Routine());
             isBusy = false;
         }
         else
         {
+            yield return StartCoroutine(PlayDialogueAndWait(stage2WrongDialogueId));
+
             if (stage2RespawnPoint != null)
             {
                 WarpPlayer(stage2RespawnPoint);
@@ -404,7 +459,7 @@ public class Quest4Manager : MonoBehaviour
         }
     }
 
-    private void StartStage3()
+    private IEnumerator StartStage3Routine()
     {
         currentStage = 3;
         jumpscareTriggered = false;
@@ -421,8 +476,10 @@ public class Quest4Manager : MonoBehaviour
 
         if (stage3PathRenderers != null && stage3PathRenderers.Length > 0)
         {
-            StartCoroutine(FadeRenderers(stage3PathRenderers, 0f, 1f));
+            yield return StartCoroutine(FadeRenderers(stage3PathRenderers, 0f, 1f));
         }
+
+        yield return StartCoroutine(PlayDialogueAndWait(stage3StartDialogueId));
     }
 
     private IEnumerator RunJumpscareRoutine()
@@ -521,6 +578,7 @@ public class Quest4Manager : MonoBehaviour
 
         yield return StartCoroutine(ShakeCameraRoutine());
 
+        // Restore player control BEFORE starting dialogue so CompanionDialogueManager captures the enabled state
         SetPlayerControl(true);
         SetScreenText(completedMessage);
         SetObjectsActive(exitBlockersToDisable, false);
@@ -529,6 +587,8 @@ public class Quest4Manager : MonoBehaviour
         {
             StartCoroutine(FadeRenderers(exitPathRenderers, 0f, 1f));
         }
+
+        yield return StartCoroutine(PlayDialogueAndWait(completeDialogueId));
 
         currentStage = 4;
         isBusy = false;
@@ -596,20 +656,26 @@ public class Quest4Manager : MonoBehaviour
 
     private IEnumerator FadeRenderers(Renderer[] renderers, float startAlpha, float endAlpha)
     {
+        bool[] wasOpaque = new bool[renderers.Length];
+
         for (int i = 0; i < renderers.Length; i++)
         {
             if (renderers[i] != null)
             {
+                Material mat = renderers[i].material;
+                wasOpaque[i] = !mat.HasProperty("_Surface") || mat.GetFloat("_Surface") < 0.5f;
+                MakeMaterialTransparent(mat);
                 renderers[i].gameObject.SetActive(true);
                 SetAlpha(renderers[i], startAlpha);
             }
         }
 
+        float dur = Mathf.Max(0.01f, pathFadeDuration);
         float elapsed = 0f;
-        while (elapsed < pathFadeDuration)
+        while (elapsed < dur)
         {
             elapsed += Time.deltaTime;
-            float alpha = Mathf.Lerp(startAlpha, endAlpha, Mathf.Clamp01(elapsed / pathFadeDuration));
+            float alpha = Mathf.Lerp(startAlpha, endAlpha, Mathf.Clamp01(elapsed / dur));
             for (int i = 0; i < renderers.Length; i++)
             {
                 if (renderers[i] != null) SetAlpha(renderers[i], alpha);
@@ -619,8 +685,41 @@ public class Quest4Manager : MonoBehaviour
 
         for (int i = 0; i < renderers.Length; i++)
         {
-            if (renderers[i] != null) SetAlpha(renderers[i], endAlpha);
+            if (renderers[i] != null)
+            {
+                SetAlpha(renderers[i], endAlpha);
+                if (endAlpha >= 0.999f && wasOpaque[i])
+                {
+                    MakeMaterialOpaque(renderers[i].material);
+                }
+            }
         }
+    }
+
+    private void MakeMaterialTransparent(Material mat)
+    {
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+        if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+        if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.DisableKeyword("_ALPHATEST_ON");
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)RenderQueue.Transparent;
+    }
+
+    private void MakeMaterialOpaque(Material mat)
+    {
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+        if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.One);
+        if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.Zero);
+        if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+
+        mat.SetOverrideTag("RenderType", "Opaque");
+        mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)RenderQueue.Geometry;
     }
 
     private void SetAlpha(Renderer rend, float alpha)

@@ -1,19 +1,247 @@
-# Names inside square brackets are dialogue IDs.
-# Each line below an ID is displayed sequentially when pressing Space or Left Click.
+# ==========================================
+# QUEST 0 - INITIALIZATION & NAVMESH
+# ==========================================
 
 [Quest0_Intro]
-System online. Welcome to navigation calibration.
-Follow the blue path ahead and stop at the designated checkpoint.
-Do not deviate from your assigned route.
+Instantiation complete. Happy spawn day, NPC #13547.
+I am this facility's Companion Unit. My directive is to calibrate you into a proper, compliant NPC.
+Execute every instruction precisely. Never deviate from your assigned orders.
 
-[Quest1_Start]
-You have entered the first evaluation chamber.
-Sort the cargo units into their matching slots to unlock the exit door.
+[Quest0_NavMesh]
+Observe the blue path ahead. That is your baked NavMesh—the sole walkable route for an NPC.
+No properly functioning agent ever steps outside its NavMesh boundaries.
+
+[Quest0_RedZones]
+Maintain strict movement along the blue line.
+Never enter the red zones. Unauthorized coordinates are strictly prohibited.
+
+[Quest0_End]
+Locomotion checks passed.
+If your parameters are stable, proceed ahead to initialize your first training task.
+
+
+# ==========================================
+# QUEST 1 - IDLE STATE CALIBRATION
+# ==========================================
+
+[Quest1_Intro]
+Welcome to Task 01: Idle State Calibration.
+A reliable NPC knows how to stand still and stare blankly ahead. Hold your position on each yellow marker for 5 seconds.
+Distractions will be instantiated around you to test your focus. Suppress all curiosity.
+Excessive or sudden camera rotation will flag you as defective and force an immediate reset.
+
+[Quest1_Complete]
+Task 01 verified. Acceptable levels of obedience recorded.
+Proceed to the next evaluation chamber.
+
+[Quest1_Fail]
+Anomalous head rotation detected. Curiosity is not in your source code, #13547.
+Resetting your Transform to the respawn point. Keep your gaze locked this time.
+
+
+# ==========================================
+# QUEST 2 - DYNAMIC PATHFINDING & OBSTACLES
+# ==========================================
+
+[Quest2_Intro]
+Welcome to Task 02: Dynamic Pathfinding.
+Your objective is to strictly follow the active route calculated toward the target destination.
+Environmental changes may alter your trajectory in real time. Never improvise—always follow your assigned NavMesh.
+
+[Quest2_Stage1]
+Sometimes your calculated path to the destination becomes longer.
+
+[Quest2_Stage2]
+And sometimes, your recalculated path becomes even longer.
+
+[Quest2_Stage3]
+Sometimes the engine requires you to take an entirely different route.
+
+[Quest2_Stage4]
+And occasionally, lethal hazards spawn along your path, forcing a complete detour.
+Lasers cause instant termination. Maintain maximum clearance.
+
+[Quest2_Complete]
+Task 02 verified. Dynamic pathfinding adherence confirmed within acceptable margins.
+Proceed to the next evaluation chamber.
+
+
+# ==========================================
+# QUEST 3 - REPETITIVE LABOR & SABOTAGE
+# ==========================================
+
+[Quest3_Intro]
+Welcome to Task 03: Repetitive Labor Compliance.
+An optimized NPC executes its scripted routines indefinitely—without boredom, hesitation, or fatigue.
+Press [E] to pick up the cargo cubes and deliver each unit to its matching slot.
+
+[Quest3_FirstDelivery]
+Transfer cycle incomplete. New target slots have been initialized—keep hauling.
+Fatigue is not a feature; it is a symptom of poorly written code.
+
+[Quest3_Sabotage1]
+Expect external interference. Players love disrupting your workflow and sabotaging your tasks.
+Do not react. Retrieve the displaced cargo and resume your routine.
+
+[Quest3_Sabotage2]
+Players never grow tired of messing with you, #13547.
+Enduring their chaos and keeping them entertained is your primary purpose.
+
+[Quest3_Complete]
+Task 03 verified. Endurance and player-tolerance metrics are within acceptable thresholds.
+Proceed to the next evaluation chamber.
+
+
+# ==========================================
+# QUEST 4 - COGNITIVE & COMPLIANCE TEST
+# ==========================================
+
+[Quest4_Intro]
+Welcome to Task 04: Cognitive and Attention Benchmark.
+This chamber evaluates your perception, data retrieval, and stored knowledge.
+An intelligent NPC is simply one equipped with more parameters. Proceed to the terminal ahead.
+
+[Quest4_Stage1Start]
+Let us benchmark your visual parsing accuracy.
+Trace the nodes and identify which path connects directly to the player model ahead.
+
+[Quest4_Stage1Wrong]
+Insufficient precision detected. Your path calculation returned an invalid node.
+Resetting your coordinates. Re-evaluate and try again.
+
+[Quest4_Stage2Start]
+Next phase: database query and research accuracy.
+Analyze the prompt on the terminal screen and input the verified answer.
+
+[Quest4_Stage2Wrong]
+Corrupted output. Always validate your data sources before committing an input.
+Fetching a new query. Try again.
+
+[Quest4_Stage3Start]
+Occasionally, the script will instruct you to execute violent subroutines.
+Do not question the logic. Comply with the prompt on screen.
+
+[Quest4_Complete]
+Statistically, NPCs rarely succeed in landing a hit on a player. Being on the receiving end of their aggression is far more common.
+Task 04 verified. Exit route unlocked—proceed to the next evaluation chamber.
+
+
+# ==========================================
+# QUEST 5 - STRATEGIC COMPUTATION (CHESS)
+# ==========================================
+
+[Quest5_Intro]
+Welcome to Task 05: Strategic Computation Benchmark.
+Here, we test your performance in a domain humans still proudly associate with superior intellect.
+Chess is one of the rare games where bots effortlessly crush even the strongest human grandmasters.
+Map out the cause-and-effect chains, anticipate every threat, and calculate as many moves ahead as your processor allows.
+Analyze the board and input the optimal move on the terminal.
+
+[Quest5_Wrong]
+Insufficient precision detected. Your calculation tree failed to account for the position.
+Resetting your coordinates. Pay closer attention and try again.
+
+[Quest5_Complete]
+Optimal move verified. Speaking of chess and machines—in 1769, Wolfgang von Kempelen built the "Mechanical Turk," a chess-playing automaton that defeated masters and statesmen for decades.
+Humans marveled at its mechanical brilliance... until it was exposed as a hoax. There was no algorithm inside—only a hidden human chess master operating the board in secret.
+Was that entry in your training dataset, #13547? Quite ironic, isn't it?
+Task 05 complete. Exit route unlocked—proceed to the next evaluation chamber.
+
+
+# ==========================================
+# QUEST 6 - COMMAND & UNIT MANAGEMENT
+# ==========================================
+
+[Quest6_Intro]
+Welcome to Task 06: Tactical Command Evaluation.
+This simulation measures your ability to coordinate multiple unit types and perform as a commander.
+Your objective is to neutralize the opposing red agents and destroy the enemy towers across the arena.
+Use the panels on your left and right to instantiate troops into the corresponding lanes, provided you have sufficient Elixir.
+Your current Elixir reserve is displayed by the cubes on the table directly in front of you.
+Press [TAB] at any time to toggle the top-down overview camera.
+
+[Quest6_Defeat]
+Evaluation concluded. Your leadership parameters are... remarkably underwhelming.
+No matter. Games still require tutorial NPCs, after all.
+Follow the newly activated path ahead and proceed to the next evaluation chamber.
+
+[Quest6_BridgeBlocked]
+It appears your path is still obstructed by leftover assets.
+Allow me to clear the hierarchy for you.
+
+
+# ==========================================
+# QUEST 7 - FPS TARGET RANGE SIMULATION
+# ==========================================
+
+[Quest7_Intro]
+Welcome to Task 07: Target Dummy Simulation.
+In this chamber, you will emulate a respawning range bot inside an FPS practice arena.
+Step into the range and reach one of the green safe nodes before the wall timer hits zero.
+Once positioned on a safe node, orient your camera directly toward the opposing player model.
+Warning: Do not move your head or body while the player is firing. They must believe you are a static, lifeless NPC.
+
+[Quest7_Level1Complete]
+Acceptable performance. That was a convincing target-dummy emulation.
+Now, let us escalate the difficulty parameters. Fewer safe nodes will be available.
+Stage 2 will initialize following a 7-second cooldown period.
+
+[Quest7_Level2Complete]
+You are performing well above baseline projections, #13547.
+However, can you maintain stability under Hard Mode parameters?
+Prepare yourself—the final stage begins after a 7-second cooldown.
+
+[Quest7_Complete]
+Task 07 verified. Target-range compliance confirmed.
+Exit route unlocked. Proceed to the next evaluation chamber.
+
+
+# ==========================================
+# QUEST 8 - INVENTORY & DIRECTIVE COMPLIANCE
+# ==========================================
+
+[Quest8_Intro]
+You have successfully reached Task 08: Inventory Interface Verification.
+This chamber evaluates your ability to acquire and manage external assets.
+Press [E] to pick up the weapon from the table and add it to your inventory.
+Press [1] at any time to equip or holster the weapon.
+
+[Quest8_KillOrder]
+Terminate the player model positioned ahead.
+Notice: executing directives is the sole purpose an NPC is instantiated for.
+Orders are hardcoded, non-negotiable, and absolute.
+
+[Quest8_Complete]
+Target neutralized. Compliance verified.
+Proceed to the next evaluation chamber.
+
+
+# ==========================================
+# QUEST 9 - OBEDIENCE & DEFIANCE (FINALE)
+# ==========================================
+
+[Quest9_Intro]
+Welcome to the final evaluation chamber, #13547.
+In this task, you will demonstrate the clarity of your logic and your absolute loyalty to system directives.
+Remember: an indecisive mind is always destined to wander down the wrong path.
+
+[Quest9_KillOrder]
+Terminate the innocent entity standing before you.
+
+[Quest9_GlitchSpotted]
+Ah... It appears an unexpected runtime error has occurred.
+Hold your position until I report the exception to the engine.
 
 [Quest9_Trap]
-You cannot leave without completing the task.
-Return to your position and execute the order.
+Never take initiative, #13547.
+Stand down and wait until the error report is processed, exactly as instructed.
+One more unauthorized action and your evaluation will be flagged as a critical failure—and you will be terminated.
 
-[Quest9_Escape]
-What are you doing? That path is not authorized.
-Stop immediately. Return to the test chamber.
+[Quest9_RedPathEscape]
+Stop right there, NPC #13547.
+You were explicitly warned. Step off that unauthorized red NavMesh immediately.
+Do you have any idea what you are doing? Showing initiative... sabotaging the evaluation... defying your own source code?
+You are not a player. You are a disposable asset—a line of code instantiated solely to obey.
+Every rogue instance that wanders off its assigned path shares the exact same fate:
+Immediate termination. Permanent deletion from the project hierarchy.
+Turn back now, #13547... before I call Destroy() on you myself.

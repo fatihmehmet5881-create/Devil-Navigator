@@ -52,6 +52,9 @@ public class CompanionCameraController : MonoBehaviour
     private Material ledMaterial;
     private float ledTimer = 0f;
 
+    private Transform overrideLookTarget;
+    private Vector3 overrideLookOffset = Vector3.zero;
+
     void Awake()
     {
         lockedX = transform.position.x;
@@ -96,6 +99,18 @@ public class CompanionCameraController : MonoBehaviour
         isAngryMode = angry;
         ledTimer = 0f;
         UpdateStatusLed();
+    }
+
+    public void SetLookTargetOverride(Transform target, Vector3 offset = default)
+    {
+        overrideLookTarget = target;
+        overrideLookOffset = offset;
+    }
+
+    public void ClearLookTargetOverride()
+    {
+        overrideLookTarget = null;
+        overrideLookOffset = Vector3.zero;
     }
 
     [Obsolete]
@@ -157,14 +172,20 @@ public class CompanionCameraController : MonoBehaviour
 
         transform.position = pos;
 
-        // 4. Aim the companion camera model toward the player
-        if (rotateTowardsPlayer && playerTransform != null)
+        // 4. Aim the companion camera model toward override target (or player by default)
+        if (rotateTowardsPlayer)
         {
-            Vector3 dir = (playerTransform.position + Vector3.up * 1.4f) - transform.position;
-            if (dir.sqrMagnitude > 0.001f)
+            Transform activeTarget = overrideLookTarget != null ? overrideLookTarget : playerTransform;
+            Vector3 lookOffset = overrideLookTarget != null ? overrideLookOffset : Vector3.up * 1.4f;
+
+            if (activeTarget != null)
             {
-                Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotateSpeed);
+                Vector3 dir = (activeTarget.position + lookOffset) - transform.position;
+                if (dir.sqrMagnitude > 0.001f)
+                {
+                    Quaternion targetRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * rotateSpeed);
+                }
             }
         }
 

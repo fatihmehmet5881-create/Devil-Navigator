@@ -31,6 +31,11 @@ public class Quest7Manager : MonoBehaviour
     [SerializeField] private Transform mainCamera;
     [SerializeField] private bool enableFreeRoamDuringQuest = true;
 
+    [Header("Companion Dialogues")]
+    [SerializeField] private string level1CompleteDialogueId = "Quest7_Level1Complete";
+    [SerializeField] private string level2CompleteDialogueId = "Quest7_Level2Complete";
+    [SerializeField] private string completeDialogueId = "Quest7_Complete";
+
     [Header("Checkpoints & Blockers")]
     [SerializeField] private Transform startCheckpoint;
     [SerializeField] private Transform finalCheckpoint;
@@ -235,7 +240,6 @@ public class Quest7Manager : MonoBehaviour
         {
             fakePlayer.rotation = fakePlayerDefaultRot;
         }
-        
     }
 
     void Update()
@@ -247,12 +251,35 @@ public class Quest7Manager : MonoBehaviour
 
         if (state == Quest7State.WaitingToStart && startCooldownTimer <= 0f)
         {
-            CheckStartTrigger();
+            if (CompanionDialogueManager.Instance == null || !CompanionDialogueManager.Instance.IsDialogueActive)
+            {
+                CheckStartTrigger();
+            }
         }
         else if (state == Quest7State.Running && isPlayerInvisible && fakePlayer != null)
         {
             // While player is invisible, FakePlayer stays looking forward
             fakePlayer.rotation = Quaternion.Slerp(fakePlayer.rotation, fakePlayerDefaultRot, Time.deltaTime * 4f);
+        }
+    }
+
+    private IEnumerator PlayDialogueAndWait(string dialogueId)
+    {
+        if (string.IsNullOrWhiteSpace(dialogueId) || CompanionDialogueManager.Instance == null)
+        {
+            yield break;
+        }
+
+        while (CompanionDialogueManager.Instance.IsDialogueActive)
+        {
+            yield return null;
+        }
+
+        bool done = false;
+        bool started = CompanionDialogueManager.Instance.StartDialogue(dialogueId, () => done = true);
+        if (started)
+        {
+            yield return new WaitUntil(() => done);
         }
     }
 
@@ -372,24 +399,35 @@ public class Quest7Manager : MonoBehaviour
                 yield return new WaitForSeconds(postHitDelay);
             }
 
-            // Rest period between levels
-            if (levelIndex < levels.Length - 1 && restDurationBetweenLevels > 0f)
+            // Between-level dialogue followed by the 7-second rest period
+            if (levelIndex < levels.Length - 1)
             {
                 SetPlayerInvisible(true);
                 HideAllSafeCheckpoints();
                 SetStatusText($"REST - NEXT: {levels[levelIndex + 1].levelName}");
+                SetWallText(FormatSeconds(restDurationBetweenLevels), restTextColor);
 
-                float restRemaining = restDurationBetweenLevels;
-                while (restRemaining > 0f)
+                string stageDialogueId = levelIndex == 0
+                    ? level1CompleteDialogueId
+                    : (levelIndex == 1 ? level2CompleteDialogueId : string.Empty);
+
+                yield return StartCoroutine(PlayDialogueAndWait(stageDialogueId));
+
+                if (restDurationBetweenLevels > 0f)
                 {
-                    SetWallText(FormatSeconds(restRemaining), restTextColor);
-                    restRemaining -= Time.deltaTime;
-                    yield return null;
+                    float restRemaining = restDurationBetweenLevels;
+                    while (restRemaining > 0f)
+                    {
+                        SetWallText(FormatSeconds(restRemaining), restTextColor);
+                        restRemaining -= Time.deltaTime;
+                        yield return null;
+                    }
                 }
             }
         }
 
         CompleteQuest();
+        yield return StartCoroutine(PlayDialogueAndWait(completeDialogueId));
     }
 
     private void CompleteQuest()

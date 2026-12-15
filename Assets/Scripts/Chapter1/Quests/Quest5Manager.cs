@@ -5,6 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 [Serializable]
 public class ChessPieceSpriteSet
@@ -48,6 +49,10 @@ public class Quest5Manager : MonoBehaviour
     [SerializeField] private Transform playerTransform;
     [SerializeField] private Camera mainCamera;
     [SerializeField] private Transform respawnPoint;
+
+    [Header("Companion Dialogues")]
+    [SerializeField] private string wrongAnswerDialogueId = "Quest5_Wrong";
+    [SerializeField] private string completeDialogueId = "Quest5_Complete";
 
     [Header("Start Checkpoint")]
     [SerializeField] private Transform startCheckpoint;
@@ -117,6 +122,7 @@ public class Quest5Manager : MonoBehaviour
     void Update()
     {
         if (playerTransform == null || isTransitioning) return;
+        if (CompanionDialogueManager.Instance != null && CompanionDialogueManager.Instance.IsDialogueActive) return;
 
         if (currentState == PuzzleState.WaitingForStart)
         {
@@ -138,6 +144,29 @@ public class Quest5Manager : MonoBehaviour
             currentState == PuzzleState.ReadyToSubmit)
         {
             HandleButtonInput();
+        }
+    }
+
+    private IEnumerator PlayDialogueAndWait(string dialogueId, Action<bool> onStartedResult = null)
+    {
+        if (string.IsNullOrWhiteSpace(dialogueId) || CompanionDialogueManager.Instance == null)
+        {
+            onStartedResult?.Invoke(false);
+            yield break;
+        }
+
+        while (CompanionDialogueManager.Instance.IsDialogueActive)
+        {
+            yield return null;
+        }
+
+        bool done = false;
+        bool started = CompanionDialogueManager.Instance.StartDialogue(dialogueId, () => done = true);
+        onStartedResult?.Invoke(started);
+
+        if (started)
+        {
+            yield return new WaitUntil(() => done);
         }
     }
 
@@ -358,13 +387,23 @@ public class Quest5Manager : MonoBehaviour
                 StartCoroutine(FadeRenderers(exitPathRenderers, 0f, 1f));
             }
 
+            yield return StartCoroutine(PlayDialogueAndWait(completeDialogueId));
+
             currentState = PuzzleState.Completed;
             isTransitioning = false;
         }
         else
         {
             SetScreenText(wrongAnswerMessage);
-            yield return new WaitForSeconds(wrongAnswerDelay);
+            yield return new WaitForSeconds(0.5f);
+
+            bool dialogueStarted = false;
+            yield return StartCoroutine(PlayDialogueAndWait(wrongAnswerDialogueId, started => dialogueStarted = started));
+
+            if (!dialogueStarted && wrongAnswerDelay > 0.5f)
+            {
+                yield return new WaitForSeconds(wrongAnswerDelay - 0.5f);
+            }
 
             WarpPlayer(respawnPoint);
             ResetQuestState();
@@ -531,20 +570,26 @@ public class Quest5Manager : MonoBehaviour
 
     private IEnumerator FadeRenderers(Renderer[] renderers, float startAlpha, float endAlpha)
     {
+        bool[] wasOpaque = new bool[renderers.Length];
+
         for (int i = 0; i < renderers.Length; i++)
         {
             if (renderers[i] != null)
             {
+                Material mat = renderers[i].material;
+                wasOpaque[i] = !mat.HasProperty("_Surface") || mat.GetFloat("_Surface") < 0.5f;
+                MakeMaterialTransparent(mat);
                 renderers[i].gameObject.SetActive(true);
                 SetAlpha(renderers[i], startAlpha);
             }
         }
 
+        float dur = Mathf.Max(0.01f, pathFadeDuration);
         float elapsed = 0f;
-        while (elapsed < pathFadeDuration)
+        while (elapsed < dur)
         {
             elapsed += Time.deltaTime;
-            float alpha = Mathf.Lerp(startAlpha, endAlpha, Mathf.Clamp01(elapsed / pathFadeDuration));
+            float alpha = Mathf.Lerp(startAlpha, endAlpha, Mathf.Clamp01(elapsed / dur));
             for (int i = 0; i < renderers.Length; i++)
             {
                 if (renderers[i] != null) SetAlpha(renderers[i], alpha);
@@ -554,8 +599,41 @@ public class Quest5Manager : MonoBehaviour
 
         for (int i = 0; i < renderers.Length; i++)
         {
-            if (renderers[i] != null) SetAlpha(renderers[i], endAlpha);
+            if (renderers[i] != null)
+            {
+                SetAlpha(renderers[i], endAlpha);
+                if (endAlpha >= 0.999f && wasOpaque[i])
+                {
+                    MakeMaterialOpaque(renderers[i].material);
+                }
+            }
         }
+    }
+
+    private void MakeMaterialTransparent(Material mat)
+    {
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+        if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+        if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.DisableKeyword("_ALPHATEST_ON");
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)RenderQueue.Transparent;
+    }
+
+    private void MakeMaterialOpaque(Material mat)
+    {
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 0f);
+        if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.One);
+        if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.Zero);
+        if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 1);
+
+        mat.SetOverrideTag("RenderType", "Opaque");
+        mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)RenderQueue.Geometry;
     }
 
     private void SetAlpha(Renderer rend, float alpha)

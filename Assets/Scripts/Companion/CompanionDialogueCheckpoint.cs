@@ -7,6 +7,11 @@ public class CompanionDialogueCheckpoint : MonoBehaviour
     [SerializeField] private float triggerRadius = 1.6f;
     [SerializeField] private bool triggerOnce = true;
 
+    [Header("Companion Mood (Optional)")]
+    [SerializeField] private CompanionCameraController companionCamera;
+    [SerializeField] private bool setAngryOnTrigger = false;
+    [SerializeField] private bool keepAngryAfterDialogue = true;
+
     private bool hasTriggered = false;
 
     [System.Obsolete]
@@ -16,6 +21,11 @@ public class CompanionDialogueCheckpoint : MonoBehaviour
         {
             PlayerNavController p = FindFirstObjectByType<PlayerNavController>();
             if (p != null) playerTransform = p.transform;
+        }
+
+        if (companionCamera == null)
+        {
+            companionCamera = FindFirstObjectByType<CompanionCameraController>();
         }
 
         MeshRenderer rend = GetComponent<MeshRenderer>();
@@ -36,9 +46,26 @@ public class CompanionDialogueCheckpoint : MonoBehaviour
 
         if (Vector2.Distance(playerXZ, cpXZ) <= triggerRadius)
         {
-            if (CompanionDialogueManager.Instance.StartDialogue(dialogueId))
+            if (setAngryOnTrigger && companionCamera != null)
+            {
+                companionCamera.SetAngryMode(true);
+            }
+
+            bool started = CompanionDialogueManager.Instance.StartDialogue(dialogueId, () =>
+            {
+                if (setAngryOnTrigger && !keepAngryAfterDialogue && companionCamera != null)
+                {
+                    companionCamera.SetAngryMode(false);
+                }
+            });
+
+            if (started)
             {
                 hasTriggered = true;
+            }
+            else if (setAngryOnTrigger && !keepAngryAfterDialogue && companionCamera != null)
+            {
+                companionCamera.SetAngryMode(false);
             }
         }
     }

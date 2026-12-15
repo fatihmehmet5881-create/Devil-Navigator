@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class Quest8Manager : MonoBehaviour
@@ -6,6 +7,10 @@ public class Quest8Manager : MonoBehaviour
     [SerializeField] private Quest8FakePlayer fakePlayer;
     [SerializeField] private GameObject exitBlocker;
     [SerializeField] private GameObject[] exitPathVisuals;
+
+    [Header("Companion Dialogues")]
+    [SerializeField] private string completeDialogueId = "Quest8_Complete";
+    [SerializeField] private float postShotDialogueDelay = 1.2f;
 
     [Header("Editor-Only Visuals")]
     [SerializeField] private GameObject[] extraHideRenderersOnStart;
@@ -77,6 +82,18 @@ public class Quest8Manager : MonoBehaviour
         if (questCompleted) return;
         questCompleted = true;
 
+        StartCoroutine(CompleteQuestRoutine());
+    }
+
+    private IEnumerator CompleteQuestRoutine()
+    {
+        if (postShotDialogueDelay > 0f)
+        {
+            yield return new WaitForSeconds(postShotDialogueDelay);
+        }
+
+        yield return StartCoroutine(PlayDialogueAndWait(completeDialogueId));
+
         if (exitBlocker != null)
         {
             exitBlocker.SetActive(false);
@@ -88,6 +105,26 @@ public class Quest8Manager : MonoBehaviour
             {
                 if (visual != null) visual.SetActive(true);
             }
+        }
+    }
+
+    private IEnumerator PlayDialogueAndWait(string dialogueId)
+    {
+        if (string.IsNullOrWhiteSpace(dialogueId) || CompanionDialogueManager.Instance == null)
+        {
+            yield break;
+        }
+
+        while (CompanionDialogueManager.Instance.IsDialogueActive)
+        {
+            yield return null;
+        }
+
+        bool done = false;
+        bool started = CompanionDialogueManager.Instance.StartDialogue(dialogueId, () => done = true);
+        if (started)
+        {
+            yield return new WaitUntil(() => done);
         }
     }
 }

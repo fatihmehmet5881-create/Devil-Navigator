@@ -17,7 +17,13 @@ public class Quest3Manager : MonoBehaviour
     [SerializeField] private Transform playerTransform;
     [SerializeField] private PlayerCargoController playerCargoController;
     [SerializeField] private Camera mainCamera;
+    [SerializeField] private CompanionCameraController companionCamera;
     [SerializeField] private MonoBehaviour[] scriptsToDisableDuringCutscene;
+
+    [Header("Companion Dialogues")]
+    [SerializeField] private string firstDeliveryDialogueId = "Quest3_FirstDelivery";
+    [SerializeField] private string firstSabotageDialogueId = "Quest3_Sabotage1";
+    [SerializeField] private string secondSabotageDialogueId = "Quest3_Sabotage2";
 
     [Header("Checkpoints")]
     [SerializeField] private Transform entryCheckpoint;
@@ -65,15 +71,19 @@ public class Quest3Manager : MonoBehaviour
     private bool cutsceneRunning = false;
     private int sabotageCount = 0;
 
+    [System.Obsolete]
     void Awake()
     {
         if (mainCamera == null) mainCamera = Camera.main;
+        if (companionCamera == null) companionCamera = FindFirstObjectByType<CompanionCameraController>();
         SetupBeamLine();
     }
 
+    [System.Obsolete]
     void OnEnable()
     {
         StopAllCoroutines();
+        if (companionCamera == null) companionCamera = FindFirstObjectByType<CompanionCameraController>();
         if (playerCargoController != null)
         {
             playerCargoController.OnCargoPlaced += HandleCargoPlaced;
@@ -86,6 +96,11 @@ public class Quest3Manager : MonoBehaviour
         if (playerCargoController != null)
         {
             playerCargoController.OnCargoPlaced -= HandleCargoPlaced;
+        }
+
+        if (companionCamera != null)
+        {
+            companionCamera.ClearLookTargetOverride();
         }
     }
 
@@ -129,6 +144,11 @@ public class Quest3Manager : MonoBehaviour
                 SetSlotsActive(places1Slots, false);
                 SetSlotsActive(places2Slots, true);
                 TriggerPathEvent(event2_FirstDeliveryDone);
+
+                if (!string.IsNullOrWhiteSpace(firstDeliveryDialogueId))
+                {
+                    StartCoroutine(PlayDialogueWhenReady(firstDeliveryDialogueId));
+                }
             }
         }
         else if (phase1Completed && !phase2Completed && IsSlotInArray(slot, places2Slots))
@@ -141,6 +161,18 @@ public class Quest3Manager : MonoBehaviour
                 TriggerPathEvent(event4_FinalDeliveryDone);
             }
         }
+    }
+
+    private IEnumerator PlayDialogueWhenReady(string dialogueId)
+    {
+        if (CompanionDialogueManager.Instance == null || string.IsNullOrWhiteSpace(dialogueId)) yield break;
+
+        while (CompanionDialogueManager.Instance.IsDialogueActive)
+        {
+            yield return null;
+        }
+
+        CompanionDialogueManager.Instance.StartDialogue(dialogueId);
     }
 
     private IEnumerator RunSabotageCutscene(CargoItem targetCargo)
@@ -165,6 +197,11 @@ public class Quest3Manager : MonoBehaviour
         {
             saboteurCapsule.transform.position = capsuleSpawnPoint.position;
             saboteurCapsule.SetActive(true);
+
+            if (companionCamera != null)
+            {
+                companionCamera.SetLookTargetOverride(saboteurCapsule.transform, Vector3.up * 0.5f);
+            }
 
             while (Vector3.Distance(saboteurCapsule.transform.position, capsuleStopPoint.position) > 0.05f)
             {
@@ -260,6 +297,11 @@ public class Quest3Manager : MonoBehaviour
             saboteurCapsule.SetActive(false);
             if (exitDoor != null) exitDoor.CloseDoor();
 
+            if (companionCamera != null)
+            {
+                companionCamera.ClearLookTargetOverride();
+            }
+
             yield return flightCoroutine;
         }
 
@@ -288,6 +330,24 @@ public class Quest3Manager : MonoBehaviour
         }
 
         SetPlayerControl(true);
+
+        // Play sabotage reaction dialogue after the saboteur has left and FOV is restored
+        string sabotageDialogueId = sabotageCount == 1 ? firstSabotageDialogueId : secondSabotageDialogueId;
+        if (!string.IsNullOrWhiteSpace(sabotageDialogueId) && CompanionDialogueManager.Instance != null)
+        {
+            while (CompanionDialogueManager.Instance.IsDialogueActive)
+            {
+                yield return null;
+            }
+
+            bool dialogueDone = false;
+            bool started = CompanionDialogueManager.Instance.StartDialogue(sabotageDialogueId, () => dialogueDone = true);
+            if (started)
+            {
+                yield return new WaitUntil(() => dialogueDone);
+            }
+        }
+
         cutsceneRunning = false;
     }
 
@@ -465,6 +525,8 @@ public class Quest3Manager : MonoBehaviour
         dropZonePathOpened = false;
         cutsceneRunning = false;
         sabotageCount = 0;
+
+        if (companionCamera != null) companionCamera.ClearLookTargetOverride();
 
         HideCheckpointVisual(entryCheckpoint);
         HideCheckpointVisual(bridgeCheckpoint);

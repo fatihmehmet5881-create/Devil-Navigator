@@ -28,6 +28,11 @@ public class Quest6Manager : MonoBehaviour
     [SerializeField] private float interactDistance = 6f;
     [SerializeField] private bool enableFreeRoamOnTower = true;
 
+    [Header("Companion Dialogues")]
+    [SerializeField] private string introDialogueId = "Quest6_Intro";
+    [SerializeField] private string defeatDialogueId = "Quest6_Defeat";
+    [SerializeField] private string bridgeBlockedDialogueId = "Quest6_BridgeBlocked";
+
     [Header("Ladder Points")]
     [SerializeField] private Transform ladderTopEdge;
     [SerializeField] private Transform ladderLandingPoint;
@@ -226,6 +231,7 @@ public class Quest6Manager : MonoBehaviour
     void Update()
     {
         if (Keyboard.current == null) return;
+        if (CompanionDialogueManager.Instance != null && CompanionDialogueManager.Instance.IsDialogueActive) return;
 
         switch (state)
         {
@@ -243,6 +249,26 @@ public class Quest6Manager : MonoBehaviour
             case Quest6State.BridgeCrossing:
                 CheckBridge3Checkpoint();
                 break;
+        }
+    }
+
+    private IEnumerator PlayDialogueAndWait(string dialogueId)
+    {
+        if (string.IsNullOrWhiteSpace(dialogueId) || CompanionDialogueManager.Instance == null)
+        {
+            yield break;
+        }
+
+        while (CompanionDialogueManager.Instance.IsDialogueActive)
+        {
+            yield return null;
+        }
+
+        bool done = false;
+        bool started = CompanionDialogueManager.Instance.StartDialogue(dialogueId, () => done = true);
+        if (started)
+        {
+            yield return new WaitUntil(() => done);
         }
     }
 
@@ -348,6 +374,9 @@ public class Quest6Manager : MonoBehaviour
             if (enableFreeRoamOnTower) playerNavController.SetFreeRoam(true);
             playerNavController.enabled = true;
         }
+
+        // Play intro briefing before the enemy AI starts spawning troops
+        yield return StartCoroutine(PlayDialogueAndWait(introDialogueId));
 
         StartBattle();
     }
@@ -667,6 +696,8 @@ public class Quest6Manager : MonoBehaviour
             }
         }
 
+        yield return StartCoroutine(PlayDialogueAndWait(defeatDialogueId));
+
         state = Quest6State.BridgeCrossing;
     }
 
@@ -701,6 +732,9 @@ public class Quest6Manager : MonoBehaviour
     private IEnumerator CollapseAllRedTowersSequence()
     {
         state = Quest6State.RedTowersCollapsing;
+
+        // Companion comments on the blocked path right before blowing up the red towers
+        yield return StartCoroutine(PlayDialogueAndWait(bridgeBlockedDialogueId));
 
         TowerController[] redTowers = { redLeftTower, redRightTower, redMainTower };
         List<TowerController> aliveRed = new List<TowerController>();
