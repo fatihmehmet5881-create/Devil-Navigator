@@ -399,6 +399,11 @@ public class Quest7Manager : MonoBehaviour
                 HideAllSafeCheckpoints();
 
                 yield return new WaitForSeconds(postHitDelay);
+
+                if (round < level.roundsToComplete)
+                {
+                    SFXManager.Instance?.PlayRangeStep();
+                }
             }
 
             // Between-level dialogue followed by the 7-second rest period
@@ -408,6 +413,7 @@ public class Quest7Manager : MonoBehaviour
                 HideAllSafeCheckpoints();
                 SetStatusText($"REST - NEXT: {levels[levelIndex + 1].levelName}");
                 SetWallText(FormatSeconds(restDurationBetweenLevels), restTextColor);
+                SFXManager.Instance?.PlayQuizCorrect();
 
                 string stageDialogueId = levelIndex == 0
                     ? level1CompleteDialogueId
@@ -437,6 +443,7 @@ public class Quest7Manager : MonoBehaviour
         state = Quest7State.Completed;
         questLoopRoutine = null;
 
+        SFXManager.Instance?.PlayQuizCorrect();
         SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.Tension);
 
         HideAllSafeCheckpoints();
@@ -620,6 +627,8 @@ public class Quest7Manager : MonoBehaviour
     private void FireFakePlayerShot(bool isLethal)
     {
         if (fakePlayer == null || playerNavController == null) return;
+
+        SFXManager.Instance?.PlayLaserPistol();
 
         Vector3 origin = fakePlayer.position + Vector3.up * fakePlayerEyeHeight;
         Vector3 targetPos = mainCamera != null

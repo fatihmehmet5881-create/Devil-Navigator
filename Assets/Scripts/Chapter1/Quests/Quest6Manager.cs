@@ -571,6 +571,8 @@ public class Quest6Manager : MonoBehaviour
 
         if (team == TeamSide.Blue) blueTroops.Add(unit);
         else redTroops.Add(unit);
+
+        SFXManager.Instance?.PlayTroopSpawn();
     }
 
     private TroopUnit GetTroopPrefab(TroopType type)
@@ -709,11 +711,11 @@ public class Quest6Manager : MonoBehaviour
     {
         for (int i = blueTroops.Count - 1; i >= 0; i--)
         {
-            if (blueTroops[i] != null) blueTroops[i].ForceKill();
+            if (blueTroops[i] != null) blueTroops[i].ForceKill(false);
         }
         for (int i = redTroops.Count - 1; i >= 0; i--)
         {
-            if (redTroops[i] != null) redTroops[i].ForceKill();
+            if (redTroops[i] != null) redTroops[i].ForceKill(false);
         }
         blueTroops.Clear();
         redTroops.Clear();

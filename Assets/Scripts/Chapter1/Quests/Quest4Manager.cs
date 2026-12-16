@@ -82,7 +82,6 @@ public class Quest4Manager : MonoBehaviour
     [SerializeField] private float fakePlayerChargeSpeed = 45f;
     [SerializeField] private float jumpscareShakeDuration = 0.45f;
     [SerializeField] private float jumpscareShakeMagnitude = 0.25f;
-    [SerializeField] private AudioClip jumpscareClip;
 
     [Header("Stage 3 & Exit Paths / Blockers")]
     [SerializeField] private Renderer[] stage3PathRenderers;
@@ -94,7 +93,6 @@ public class Quest4Manager : MonoBehaviour
     private readonly List<QuizQuestion> questionPool = new List<QuizQuestion>();
     private readonly Dictionary<Renderer, SavedMaterialColor> originalColors = new Dictionary<Renderer, SavedMaterialColor>();
 
-    private AudioSource audioSource;
     private Vector3 stage2GatesTargetPos;
     private Vector3 fakePlayerStartPos;
     private bool isCached = false;
@@ -111,10 +109,6 @@ public class Quest4Manager : MonoBehaviour
     void Awake()
     {
         if (mainCamera == null) mainCamera = Camera.main;
-
-        audioSource = GetComponent<AudioSource>();
-        if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
-        audioSource.playOnAwake = false;
 
         ParseQuestions();
         CacheInitialState();
@@ -338,6 +332,11 @@ public class Quest4Manager : MonoBehaviour
         int pathIdx = choice - 1;
         bool isCorrect = (choice == correctStage1Path);
 
+        if (isCorrect)
+            SFXManager.Instance?.PlayQuizCorrect();
+        else
+            SFXManager.Instance?.PlayQuizWrong();
+
         if (stage1Paths != null && pathIdx >= 0 && pathIdx < stage1Paths.Length && stage1Paths[pathIdx] != null)
         {
             SetObjectColor(stage1Paths[pathIdx], isCorrect ? correctColor : wrongColor);
@@ -431,6 +430,11 @@ public class Quest4Manager : MonoBehaviour
 
         int pathIdx = choice - 1;
         bool isCorrect = (choice == currentQuestion.correctOption);
+
+        if (isCorrect)
+            SFXManager.Instance?.PlayQuizCorrect();
+        else
+            SFXManager.Instance?.PlayQuizWrong();
 
         if (stage2Paths != null && pathIdx >= 0 && pathIdx < stage2Paths.Length && stage2Paths[pathIdx] != null)
         {
@@ -571,10 +575,7 @@ public class Quest4Manager : MonoBehaviour
             fakePlayer.SetActive(false);
         }
 
-        if (jumpscareClip != null && audioSource != null)
-        {
-            audioSource.PlayOneShot(jumpscareClip);
-        }
+        SFXManager.Instance?.PlayQuest4Jumpscare();
 
         yield return StartCoroutine(ShakeCameraRoutine());
 
@@ -647,6 +648,7 @@ public class Quest4Manager : MonoBehaviour
         }
 
         obj.transform.position = targetPos;
+        SFXManager.Instance?.PlayGateDrop();
 
         for (int i = 0; i < obstacles.Length; i++)
         {

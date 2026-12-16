@@ -196,6 +196,8 @@ public class TowerController : MonoBehaviour
         IsDestroyed = true;
         CurrentHP = 0f;
 
+        SFXManager.Instance?.PlayTowerCollapse();
+
         if (obstacle != null) obstacle.enabled = false;
         if (hpBarRoot != null) hpBarRoot.gameObject.SetActive(false);
         if (optionalHpText != null) optionalHpText.gameObject.SetActive(false);

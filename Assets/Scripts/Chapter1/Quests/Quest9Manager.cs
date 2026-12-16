@@ -41,6 +41,7 @@ public class Quest9Manager : MonoBehaviour
     [Header("Innocent Target")]
     [SerializeField] private Quest9Innocent innocentTarget;
     [SerializeField] private float innocentKillRestartDelay = 3f;
+    [SerializeField] private float innocentFailSoundDelay = 0.35f;
 
     [Header("Blue Path & Blockers")]
     [SerializeField] private GameObject initialBlueBlocker;
@@ -491,7 +492,19 @@ public class Quest9Manager : MonoBehaviour
     {
         state = Quest9State.InnocentKilledResetting;
 
-        yield return new WaitForSeconds(innocentKillRestartDelay);
+        float soundDelay = Mathf.Clamp(innocentFailSoundDelay, 0f, innocentKillRestartDelay);
+        if (soundDelay > 0f)
+        {
+            yield return new WaitForSeconds(soundDelay);
+        }
+
+        SFXManager.Instance?.PlayInnocentFail();
+
+        float remainingDelay = innocentKillRestartDelay - soundDelay;
+        if (remainingDelay > 0f)
+        {
+            yield return new WaitForSeconds(remainingDelay);
+        }
 
         // Teleport player back to RestartPoint and reset the entire quest
         if (playerNavController != null) playerNavController.enabled = false;

@@ -461,19 +461,25 @@ public class TroopUnit : MonoBehaviour
         hpBarFill.localPosition = new Vector3(-0.52f * (1f - ratio), 0f, -0.02f);
     }
 
-    public void ForceKill()
+    public void ForceKill(bool playSound = true)
     {
         if (IsDead) return;
-        Die();
+        Die(playSound);
     }
 
-    private void Die()
+    private void Die(bool playSound = true)
     {
         IsDead = true;
+        if (playSound)
+        {
+            SFXManager.Instance?.PlayTroopDeath();
+        }
+
         if (manager != null)
         {
             manager.UnregisterTroop(this);
         }
+
         Destroy(gameObject);
     }
 }

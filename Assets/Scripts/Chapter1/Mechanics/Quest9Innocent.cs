@@ -105,6 +105,8 @@ public class Quest9Innocent : MonoBehaviour, IShootableTarget
         if (hasBeenShot) return;
         hasBeenShot = true;
 
+        SFXManager.Instance?.PlayBloodSplash();
+
         CacheInitialState();
         groundY = ResolveGroundY();
 

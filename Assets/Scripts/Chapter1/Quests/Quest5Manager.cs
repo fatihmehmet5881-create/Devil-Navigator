@@ -379,6 +379,7 @@ public class Quest5Manager : MonoBehaviour
 
         if (isCorrect)
         {
+            SFXManager.Instance?.PlayQuizCorrect();
             SetScreenText(correctAnswerMessage);
             SetObjectsActive(exitBlockersToDisable, false);
 
@@ -394,6 +395,7 @@ public class Quest5Manager : MonoBehaviour
         }
         else
         {
+            SFXManager.Instance?.PlayQuizWrong();
             SetScreenText(wrongAnswerMessage);
             yield return new WaitForSeconds(0.5f);
 

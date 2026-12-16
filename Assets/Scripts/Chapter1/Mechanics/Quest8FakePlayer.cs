@@ -91,6 +91,8 @@ public class Quest8FakePlayer : MonoBehaviour, IShootableTarget
         if (hasBeenShot) return;
         hasBeenShot = true;
 
+        SFXManager.Instance?.PlayBloodSplash();
+
         groundY = ResolveGroundY();
 
         // Notify Quest8Manager immediately so the exit path opens right away

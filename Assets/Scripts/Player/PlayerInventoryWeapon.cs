@@ -243,6 +243,8 @@ public class PlayerInventoryWeapon : MonoBehaviour
         fireTimer = fireCooldown;
         currentAmmoInMag--;
 
+        SFXManager.Instance?.PlayGunShot();
+
         currentRecoilOffset = new Vector3(0f, 0f, -recoilKickZ);
         currentRecoilPitch = -recoilKickPitch;
 
