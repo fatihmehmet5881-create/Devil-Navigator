@@ -71,6 +71,7 @@ public class Quest6Interactable : MonoBehaviour
 
     public void PlayPressFeedback()
     {
+        SFXManager.Instance?.PlayButtonPress();
         if (pressRoutine != null) StopCoroutine(pressRoutine);
         pressRoutine = StartCoroutine(PressPunchRoutine());
     }

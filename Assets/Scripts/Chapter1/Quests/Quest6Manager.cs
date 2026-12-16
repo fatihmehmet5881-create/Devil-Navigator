@@ -392,6 +392,8 @@ public class Quest6Manager : MonoBehaviour
         {
             AddElixir(1);
         }
+
+        SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.Action);
     }
 
     private void UpdateElixirGeneration()
@@ -633,6 +635,8 @@ public class Quest6Manager : MonoBehaviour
     private IEnumerator PlayerDefeatSequence()
     {
         state = Quest6State.DefeatTransition;
+
+        SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.Lab);
 
         if (isTopDownView) SetTopDownView(false);
 

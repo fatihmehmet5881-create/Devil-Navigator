@@ -12,6 +12,11 @@ public class CompanionDialogueCheckpoint : MonoBehaviour
     [SerializeField] private bool setAngryOnTrigger = false;
     [SerializeField] private bool keepAngryAfterDialogue = true;
 
+    [Header("Music Trigger (Optional)")]
+    [SerializeField] private bool changeMusic = false;
+    [SerializeField] private MusicMode targetMusicMode = MusicMode.Escape;
+    [SerializeField] private bool waitUntilDialogueEndsForMusic = true;
+
     private bool hasTriggered = false;
 
     [System.Obsolete]
@@ -51,11 +56,21 @@ public class CompanionDialogueCheckpoint : MonoBehaviour
                 companionCamera.SetAngryMode(true);
             }
 
+            if (changeMusic && !waitUntilDialogueEndsForMusic)
+            {
+                SyncedMusicPlayer.Instance?.SetMusicMode(targetMusicMode);
+            }
+
             bool started = CompanionDialogueManager.Instance.StartDialogue(dialogueId, () =>
             {
                 if (setAngryOnTrigger && !keepAngryAfterDialogue && companionCamera != null)
                 {
                     companionCamera.SetAngryMode(false);
+                }
+
+                if (changeMusic && waitUntilDialogueEndsForMusic)
+                {
+                    SyncedMusicPlayer.Instance?.SetMusicMode(targetMusicMode);
                 }
             });
 

@@ -249,6 +249,7 @@ public class Quest2Manager : MonoBehaviour
         }
 
         obj.transform.position = targetPos;
+        SFXManager.Instance?.PlayCubeDrop();
 
         for (int i = 0; i < obstacles.Length; i++)
         {

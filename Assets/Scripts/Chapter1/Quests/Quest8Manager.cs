@@ -21,6 +21,8 @@ public class Quest8Manager : MonoBehaviour
     {
         HideEditorOnlyVisuals();
 
+        SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.Tension);
+
         if (exitBlocker != null)
         {
             exitBlocker.SetActive(true);

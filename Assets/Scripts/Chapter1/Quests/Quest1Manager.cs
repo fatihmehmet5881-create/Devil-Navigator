@@ -116,6 +116,8 @@ public class Quest1Manager : MonoBehaviour
         smoothedTurnSpeed = 0f;
         if (distractionAudioSource != null) distractionAudioSource.Stop();
 
+        SFXManager.Instance?.PlayCheckpointComplete();
+
         checkpoints[currentIndex].gameObject.SetActive(false);
         currentIndex++;
 
@@ -197,7 +199,7 @@ public class Quest1Manager : MonoBehaviour
         isCompleted = false;
         isHandlingFail = false;
 
-        if (exitDoor != null) exitDoor.CloseDoor();
+        if (exitDoor != null) exitDoor.CloseDoor(false);
 
         if (checkpoints == null) return;
 

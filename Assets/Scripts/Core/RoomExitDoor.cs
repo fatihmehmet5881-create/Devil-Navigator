@@ -45,15 +45,17 @@ public class RoomExitDoor : MonoBehaviour
         doorRenderer.enabled = false;
         doorObstacle.enabled = false;
 
-        // Activate next areas the moment the door opens so the corridor never reveals empty void
+        SFXManager.Instance?.PlayDoorSlide();
         EnableNextAreas();
     }
 
-    public void CloseDoor()
+    public void CloseDoor(bool playSound = true)
     {
         CacheComponents();
         doorCollider.isTrigger = false;
         doorRenderer.enabled = true;
         doorObstacle.enabled = true;
+
+        if (playSound) SFXManager.Instance?.PlayDoorSlide();
     }
 }

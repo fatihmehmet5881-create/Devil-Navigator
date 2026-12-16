@@ -81,6 +81,7 @@ public class PlayerCargoController : MonoBehaviour
                 heldCargo = item;
                 heldCargo.SetHeldState(true);
                 ApplySpeedMultiplier();
+                SFXManager.Instance?.PlayCargoPickup();
             }
         }
     }
@@ -99,6 +100,7 @@ public class PlayerCargoController : MonoBehaviour
                 heldCargo = null;
                 slot.PlaceCargo(placedItem);
                 ApplySpeedMultiplier();
+                SFXManager.Instance?.PlayCargoDrop();
                 OnCargoPlaced?.Invoke(slot, placedItem);
             }
         }

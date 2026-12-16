@@ -75,6 +75,11 @@ public class CompanionDialogueManager : MonoBehaviour
         BuildSubtitleUI();
     }
 
+    void OnDisable()
+    {
+        SFXManager.Instance?.SetTypingLoopActive(false);
+    }
+
     public void ReloadDialogueFile()
     {
         ParseDialogueFile();
@@ -250,7 +255,10 @@ public class CompanionDialogueManager : MonoBehaviour
 
         int totalChars = fullLine.Length;
         float visibleCount = 0f;
+        int lastRevealedCount = 0;
         float inputGrace = 0.12f;
+
+        SFXManager.Instance?.SetTypingLoopActive(true);
 
         // Typewriter phase: pressing Space or Left Click finishes the line immediately
         while (visibleCount < totalChars)
@@ -260,9 +268,21 @@ public class CompanionDialogueManager : MonoBehaviour
             if (inputGrace > 0f) inputGrace -= Time.deltaTime;
 
             visibleCount += charactersPerSecond * Time.deltaTime;
+            int currentRevealed = Mathf.Clamp(Mathf.FloorToInt(visibleCount), 0, totalChars);
+
+            if (currentRevealed > lastRevealedCount)
+            {
+                char latestChar = fullLine[currentRevealed - 1];
+                if (!char.IsWhiteSpace(latestChar))
+                {
+                    SFXManager.Instance?.PlayTypeBeep();
+                }
+                lastRevealedCount = currentRevealed;
+            }
+
             if (bodyText != null)
             {
-                bodyText.maxVisibleCharacters = Mathf.Clamp(Mathf.FloorToInt(visibleCount), 0, totalChars);
+                bodyText.maxVisibleCharacters = currentRevealed;
             }
 
             if (inputGrace <= 0f && WasAdvancePressed())
@@ -273,6 +293,8 @@ public class CompanionDialogueManager : MonoBehaviour
 
             yield return null;
         }
+
+        SFXManager.Instance?.SetTypingLoopActive(false);
 
         if (bodyText != null) bodyText.maxVisibleCharacters = totalChars;
         if (hintText != null) hintText.gameObject.SetActive(true);

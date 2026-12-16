@@ -112,6 +112,7 @@ public class ChessPanelButton : MonoBehaviour
 
     public void PlayPressAnimation()
     {
+        SFXManager.Instance?.PlayButtonPress();
         Initialize();
         StopAllCoroutines();
         StartCoroutine(PressRoutine());

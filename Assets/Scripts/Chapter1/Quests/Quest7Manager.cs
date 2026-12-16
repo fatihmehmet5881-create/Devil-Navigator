@@ -297,6 +297,8 @@ public class Quest7Manager : MonoBehaviour
     {
         state = Quest7State.Running;
 
+        SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.Action);
+
         if (entryBlocker != null) entryBlocker.SetActive(true);
         if (exitBlocker != null) exitBlocker.SetActive(true);
 
@@ -435,6 +437,8 @@ public class Quest7Manager : MonoBehaviour
         state = Quest7State.Completed;
         questLoopRoutine = null;
 
+        SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.Tension);
+
         HideAllSafeCheckpoints();
         SetPlayerInvisible(false);
 
@@ -455,6 +459,8 @@ public class Quest7Manager : MonoBehaviour
     private IEnumerator DeathAndResetRoutine()
     {
         state = Quest7State.Dying;
+
+        SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.Lab);
 
         if (playerNavController != null) playerNavController.enabled = false;
         if (playerAgent != null) playerAgent.enabled = false;

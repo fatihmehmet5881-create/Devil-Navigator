@@ -26,6 +26,7 @@ public class TerminalButton : MonoBehaviour
 
     public void PlayPressAnimation()
     {
+        SFXManager.Instance?.PlayButtonPress();
         CachePos();
         StopAllCoroutines();
         StartCoroutine(PressRoutine());

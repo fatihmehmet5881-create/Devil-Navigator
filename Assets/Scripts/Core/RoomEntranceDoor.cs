@@ -41,7 +41,8 @@ public class RoomEntranceDoor : MonoBehaviour
         doorRenderer.enabled = true;
         doorObstacle.enabled = true;
 
-        if (roomExitDoor != null) roomExitDoor.CloseDoor();
+        SFXManager.Instance?.PlayDoorSlide();
+        if (roomExitDoor != null) roomExitDoor.CloseDoor(false);
         if (previousRoom != null) previousRoom.SetActive(false);
         if (previousCorridor != null) previousCorridor.SetActive(false);
     }
