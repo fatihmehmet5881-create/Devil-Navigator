@@ -94,6 +94,14 @@ public class SFXManager : MonoBehaviour
         typeLoopSource.outputAudioMixerGroup = sfxMixerGroup;
     }
 
+    void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
     public void PlayTypeBeep()
     {
         if (uiTypeBeepClip == null || loopTypeSoundWhileTalking) return;
@@ -106,7 +114,7 @@ public class SFXManager : MonoBehaviour
 
     public void SetTypingLoopActive(bool active)
     {
-        if (!loopTypeSoundWhileTalking || uiTypeBeepClip == null) return;
+        if (!loopTypeSoundWhileTalking || uiTypeBeepClip == null || typeLoopSource == null) return;
 
         if (active)
         {

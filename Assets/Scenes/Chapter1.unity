@@ -25248,6 +25248,7 @@ GameObject:
   - component: {fileID: 227174078}
   - component: {fileID: 227174080}
   - component: {fileID: 227174081}
+  - component: {fileID: 227174082}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -25344,7 +25345,7 @@ Transform:
   m_GameObject: {fileID: 227174072}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1, z: 936}
+  m_LocalPosition: {x: 0, y: 1, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -25385,7 +25386,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 54dcea7891bf1c84db84a287b3437071, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerNavController
-  moveSpeed: 30
+  moveSpeed: 10
   freeRoam: 0
   cargoController: {fileID: 227174080}
   playerCamera: {fileID: 330585546}
@@ -25476,6 +25477,31 @@ MonoBehaviour:
   showHealthBar: 0
   autoCreateHUD: 1
   hotbarSlotCount: 3
+--- !u!114 &227174082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 227174072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce40cd0186015804ba72995fb2e7facf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerFootstepAudio
+  playerNavController: {fileID: 227174078}
+  playerAgent: {fileID: 227174077}
+  footstepClips:
+  - {fileID: 8300000, guid: 8a5e452915363da4484536103c584565, type: 3}
+  - {fileID: 8300000, guid: f86559ed9765eee498ba25a552317ea5, type: 3}
+  - {fileID: 8300000, guid: 701babadd3781614c9ed2740b1bc7f76, type: 3}
+  stepDistance: 4
+  minMoveSpeedThreshold: 0.2
+  maxSingleFrameStep: 1.5
+  idleResetTime: 0.18
+  baseVolume: 0.55
+  volumeJitter: 0.07
+  pitchJitter: 0.08
 --- !u!1 &228950323
 GameObject:
   m_ObjectHideFlags: 0
@@ -98602,13 +98628,25 @@ MonoBehaviour:
   cameraTransform: {fileID: 330585546}
   respawnPoint: {fileID: 1543347839}
   checkpointRadius: 1.5
-  requiredWaitTime: 1
+  requiredWaitTime: 5
   entryGracePeriod: 0.25
   maxTurnSpeed: 280
   subtitleDuration: 2
   distractionAudioSource: {fileID: 0}
-  distractionClips: []
+  distractionClips:
+  - {fileID: 8300000, guid: d46bd6d993ab6d54f9a85fd89ac43346, type: 3}
+  - {fileID: 8300000, guid: e4cbeee9598d4c54bae6fd8412e04844, type: 3}
+  - {fileID: 8300000, guid: db10153d06aab2a45bb21e9b7c2319bb, type: 3}
+  - {fileID: 8300000, guid: b2fdfc38f0bb9d74e81f3215659b043e, type: 3}
   subtitleText: {fileID: 0}
+  distractionMinDelay: 0.8
+  distractionMaxDelay: 2
+  distractionBehindDistance: 2.5
+  distractionSideOffset: 1.6
+  distractionHeightOffset: 1.2
+  distractionVolume: 2
+  distractionMinDistance: 5
+  distractionMaxDistance: 15
   failDialogueId: Quest1_Fail
   completeDialogueId: Quest1_Complete
   exitDoor: {fileID: 957985095}
@@ -189148,15 +189186,15 @@ MonoBehaviour:
   levels:
   - levelName: LEVEL 1
     safeCheckpointCount: 5
-    roundsToComplete: 10
+    roundsToComplete: 7
     roundDuration: 5
   - levelName: LEVEL 2
     safeCheckpointCount: 3
-    roundsToComplete: 10
+    roundsToComplete: 5
     roundDuration: 5
   - levelName: LEVEL 3
     safeCheckpointCount: 1
-    roundsToComplete: 10
+    roundsToComplete: 5
     roundDuration: 5
   restDurationBetweenLevels: 7
   postHitDelay: 0.35
@@ -212587,7 +212625,7 @@ GameObject:
   - component: {fileID: 1795812168}
   - component: {fileID: 1795812169}
   m_Layer: 0
-  m_Name: Chapter1
+  m_Name: GameMap
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -212601,7 +212639,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1795812166}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -212627,7 +212665,7 @@ Transform:
   - {fileID: 688087551}
   - {fileID: 352935433}
   - {fileID: 2063101499}
-  m_Father: {fileID: 1865039105}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1795812168
 MonoBehaviour:
@@ -224315,38 +224353,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1864477202}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1865039104
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1865039105}
-  m_Layer: 0
-  m_Name: GameMap
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1865039105
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1865039104}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1795812167}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1865814785
 GameObject:
   m_ObjectHideFlags: 0
@@ -256908,4 +256914,4 @@ SceneRoots:
   - {fileID: 1206510260}
   - {fileID: 412625798}
   - {fileID: 227174076}
-  - {fileID: 1865039105}
+  - {fileID: 1795812167}

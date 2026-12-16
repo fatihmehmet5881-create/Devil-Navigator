@@ -77,7 +77,10 @@ public class CompanionDialogueManager : MonoBehaviour
 
     void OnDisable()
     {
-        SFXManager.Instance?.SetTypingLoopActive(false);
+        if (SFXManager.Instance != null)
+        {
+            SFXManager.Instance.SetTypingLoopActive(false);
+        }
     }
 
     public void ReloadDialogueFile()

@@ -23,6 +23,16 @@ public class Quest1Manager : MonoBehaviour
     [SerializeField] private AudioClip[] distractionClips;
     [SerializeField] private TextMeshProUGUI subtitleText;
 
+    [Header("Distraction 3D Audio Settings")]
+    [SerializeField] private float distractionMinDelay = 0.8f;
+    [SerializeField] private float distractionMaxDelay = 2.0f;
+    [SerializeField] private float distractionBehindDistance = 1.8f;
+    [SerializeField] private float distractionSideOffset = 1.4f;
+    [SerializeField] private float distractionHeightOffset = 1.2f;
+    [Range(0f, 3f)] [SerializeField] private float distractionVolume = 2.0f;
+    [SerializeField] private float distractionMinDistance = 5.0f;
+    [SerializeField] private float distractionMaxDistance = 20.0f;
+
     [Header("Companion Dialogues")]
     [SerializeField] private string failDialogueId = "Quest1_Fail";
     [SerializeField] private string completeDialogueId = "Quest1_Complete";
@@ -37,7 +47,19 @@ public class Quest1Manager : MonoBehaviour
     private bool isWaitingInside = false;
     private bool isCompleted = false;
     private bool isHandlingFail = false;
+    private int lastDistractionClipIndex = -1;
     private Coroutine subtitleCoroutine;
+    private Coroutine distractionCoroutine;
+
+    void Awake()
+    {
+        EnsureDistractionAudioSource();
+    }
+
+    void Start()
+    {
+        BindDistractionMixerGroup();
+    }
 
     void OnEnable()
     {
@@ -45,7 +67,43 @@ public class Quest1Manager : MonoBehaviour
         {
             cameraTransform = Camera.main.transform;
         }
+
+        EnsureDistractionAudioSource();
+        BindDistractionMixerGroup();
         ResetQuestState();
+    }
+
+    void OnDisable()
+    {
+        StopDistractionAudio();
+    }
+
+    private void EnsureDistractionAudioSource()
+    {
+        if (distractionAudioSource == null)
+        {
+            GameObject emitterObj = new GameObject("Quest1_DistractionEmitter");
+            emitterObj.transform.SetParent(transform, false);
+            distractionAudioSource = emitterObj.AddComponent<AudioSource>();
+        }
+
+        distractionAudioSource.playOnAwake = false;
+        distractionAudioSource.loop = false;
+        distractionAudioSource.spatialBlend = 1f;
+        distractionAudioSource.rolloffMode = AudioRolloffMode.Linear;
+        distractionAudioSource.minDistance = distractionMinDistance;
+        distractionAudioSource.maxDistance = distractionMaxDistance;
+        distractionAudioSource.dopplerLevel = 0f;
+        distractionAudioSource.volume = 1f;
+    }
+
+    private void BindDistractionMixerGroup()
+    {
+        if (distractionAudioSource != null && distractionAudioSource.outputAudioMixerGroup == null &&
+            SFXManager.Instance != null && SFXManager.Instance.SfxMixerGroup != null)
+        {
+            distractionAudioSource.outputAudioMixerGroup = SFXManager.Instance.SfxMixerGroup;
+        }
     }
 
     void Update()
@@ -68,7 +126,7 @@ public class Quest1Manager : MonoBehaviour
             currentTimer = 0f;
             smoothedTurnSpeed = 0f;
             lastRotation = rotSource.rotation;
-            PlayDistractionSound();
+            ScheduleDistractionSound();
             return;
         }
 
@@ -77,7 +135,7 @@ public class Quest1Manager : MonoBehaviour
             isWaitingInside = false;
             currentTimer = 0f;
             smoothedTurnSpeed = 0f;
-            if (distractionAudioSource != null) distractionAudioSource.Stop();
+            StopDistractionAudio();
             return;
         }
 
@@ -94,11 +152,9 @@ public class Quest1Manager : MonoBehaviour
             float instantSpeed = angleDelta / Time.deltaTime;
             smoothedTurnSpeed = Mathf.Lerp(smoothedTurnSpeed, instantSpeed, Time.deltaTime * 10f);
 
-            Debug.Log($"Instant: {instantSpeed:F1} | Smoothed: {smoothedTurnSpeed:F1} / Limit: {maxTurnSpeed}");
-
             if (smoothedTurnSpeed > maxTurnSpeed)
             {
-                Debug.LogWarning($"FAIL! Turn speed exceeded limit: {smoothedTurnSpeed:F1}");
+                Debug.LogWarning($"[Quest1] FAIL! Turn speed exceeded limit: {smoothedTurnSpeed:F1}");
                 FailAndRespawn();
                 return;
             }
@@ -114,7 +170,7 @@ public class Quest1Manager : MonoBehaviour
     {
         isWaitingInside = false;
         smoothedTurnSpeed = 0f;
-        if (distractionAudioSource != null) distractionAudioSource.Stop();
+        StopDistractionAudio();
 
         SFXManager.Instance?.PlayCheckpointComplete();
 
@@ -143,7 +199,7 @@ public class Quest1Manager : MonoBehaviour
         isHandlingFail = true;
         isWaitingInside = false;
         smoothedTurnSpeed = 0f;
-        if (distractionAudioSource != null) distractionAudioSource.Stop();
+        StopDistractionAudio();
 
         bool dialogueStarted =
             !string.IsNullOrWhiteSpace(failDialogueId) &&
@@ -199,6 +255,8 @@ public class Quest1Manager : MonoBehaviour
         isCompleted = false;
         isHandlingFail = false;
 
+        StopDistractionAudio();
+
         if (exitDoor != null) exitDoor.CloseDoor(false);
 
         if (checkpoints == null) return;
@@ -212,12 +270,87 @@ public class Quest1Manager : MonoBehaviour
         }
     }
 
-    private void PlayDistractionSound()
+    private void ScheduleDistractionSound()
     {
+        StopDistractionAudio();
+        if (distractionClips == null || distractionClips.Length == 0) return;
+
+        distractionCoroutine = StartCoroutine(PlayDelayedDistractionRoutine());
+    }
+
+    private IEnumerator PlayDelayedDistractionRoutine()
+    {
+        float maxAllowed = Mathf.Max(0.2f, requiredWaitTime - 0.6f);
+        float minD = Mathf.Clamp(distractionMinDelay, 0.1f, maxAllowed);
+        float maxD = Mathf.Clamp(distractionMaxDelay, minD, maxAllowed);
+        float delay = Random.Range(minD, maxD);
+
+        yield return new WaitForSeconds(delay);
+
+        if (!isWaitingInside || isCompleted || isHandlingFail)
+        {
+            distractionCoroutine = null;
+            yield break;
+        }
+
+        PlayDistractionSoundBehindPlayer();
+        distractionCoroutine = null;
+    }
+
+    private void PlayDistractionSoundBehindPlayer()
+    {
+        EnsureDistractionAudioSource();
+        BindDistractionMixerGroup();
+
         if (distractionAudioSource == null || distractionClips == null || distractionClips.Length == 0) return;
 
-        AudioClip clip = distractionClips[Random.Range(0, distractionClips.Length)];
-        distractionAudioSource.clip = clip;
-        distractionAudioSource.Play();
+        Transform refTransform = cameraTransform != null ? cameraTransform : playerTransform;
+        if (refTransform != null)
+        {
+            Vector3 flatForward = refTransform.forward;
+            flatForward.y = 0f;
+            if (flatForward.sqrMagnitude < 0.001f) flatForward = playerTransform != null ? playerTransform.forward : Vector3.forward;
+            flatForward.Normalize();
+
+            Vector3 flatRight = Vector3.Cross(Vector3.up, flatForward).normalized;
+            float sideSign = Random.value < 0.5f ? -1f : 1f;
+
+            Vector3 basePos = playerTransform != null ? playerTransform.position : refTransform.position;
+            Vector3 emitterPos = basePos
+                - flatForward * distractionBehindDistance
+                + flatRight * (sideSign * distractionSideOffset)
+                + Vector3.up * distractionHeightOffset;
+
+            distractionAudioSource.transform.position = emitterPos;
+        }
+
+        int index = Random.Range(0, distractionClips.Length);
+        if (distractionClips.Length > 1 && index == lastDistractionClipIndex)
+        {
+            index = (index + 1) % distractionClips.Length;
+        }
+        lastDistractionClipIndex = index;
+
+        AudioClip clip = distractionClips[index];
+        if (clip == null) return;
+
+        distractionAudioSource.volume = 1f;
+        distractionAudioSource.minDistance = distractionMinDistance;
+        distractionAudioSource.maxDistance = distractionMaxDistance;
+        distractionAudioSource.PlayOneShot(clip, distractionVolume);
+    }
+
+    private void StopDistractionAudio()
+    {
+        if (distractionCoroutine != null)
+        {
+            StopCoroutine(distractionCoroutine);
+            distractionCoroutine = null;
+        }
+
+        if (distractionAudioSource != null && distractionAudioSource.isPlaying)
+        {
+            distractionAudioSource.Stop();
+        }
     }
 }
