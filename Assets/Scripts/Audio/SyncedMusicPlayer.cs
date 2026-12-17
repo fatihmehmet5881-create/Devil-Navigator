@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 
 public enum MusicMode
 {
@@ -11,6 +12,9 @@ public enum MusicMode
 public class SyncedMusicPlayer : MonoBehaviour
 {
     public static SyncedMusicPlayer Instance { get; private set; }
+
+    [Header("Mixer")]
+    [SerializeField] private AudioMixerGroup musicMixerGroup;
 
     [Header("Audio Sources")]
     [SerializeField] private AudioSource musicSource;
@@ -56,9 +60,31 @@ public class SyncedMusicPlayer : MonoBehaviour
         currentTensionBaseVol = tensionMusicVolume;
         currentEscapeBaseVol = escapeMusicVolume;
 
+        AssignMixerGroup(musicSource);
+        AssignMixerGroup(vocalSource);
+        AssignMixerGroup(actionMusicSource);
+        AssignMixerGroup(tensionMusicSource);
+        AssignMixerGroup(escapeMusicSource);
+
         PrepareSecondarySource(actionMusicSource);
         PrepareSecondarySource(tensionMusicSource);
         PrepareSecondarySource(escapeMusicSource);
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
+    private void AssignMixerGroup(AudioSource source)
+    {
+        if (source != null && musicMixerGroup != null)
+        {
+            source.outputAudioMixerGroup = musicMixerGroup;
+        }
     }
 
     private void PrepareSecondarySource(AudioSource source)
@@ -71,6 +97,11 @@ public class SyncedMusicPlayer : MonoBehaviour
 
     void Start()
     {
+        if (musicMixerGroup != null)
+        {
+            GameSettingsManager.ApplyAllAudioSettings(musicMixerGroup.audioMixer);
+        }
+
         if (musicSource == null) return;
 
         musicSource.Stop();
@@ -117,13 +148,11 @@ public class SyncedMusicPlayer : MonoBehaviour
         float duckStep = dt * duckFadeSpeed;
         float fadeStep = crossfadeDuration > 0.01f ? dt / crossfadeDuration : 1f;
 
-        // 1. Crossfade weights between Lab / Action / Tension / Escape
         labWeight = Mathf.MoveTowards(labWeight, currentMode == MusicMode.Lab ? 1f : 0f, fadeStep);
         actionWeight = Mathf.MoveTowards(actionWeight, currentMode == MusicMode.Action ? 1f : 0f, fadeStep);
         tensionWeight = Mathf.MoveTowards(tensionWeight, currentMode == MusicMode.Tension ? 1f : 0f, fadeStep);
         escapeWeight = Mathf.MoveTowards(escapeWeight, currentMode == MusicMode.Escape ? 1f : 0f, fadeStep);
 
-        // 2. Smooth dialogue ducking + live Inspector slider support
         float targetLabMusic = inDialogue ? Mathf.Min(musicVolume, dialogueMusicVolume) : musicVolume;
         float targetLabVocal = inDialogue ? Mathf.Min(normalVocalVolume, dialogueVocalVolume) : normalVocalVolume;
         float targetAction = inDialogue ? Mathf.Min(actionMusicVolume, dialogueMusicVolume) : actionMusicVolume;
@@ -136,7 +165,6 @@ public class SyncedMusicPlayer : MonoBehaviour
         currentTensionBaseVol = Mathf.MoveTowards(currentTensionBaseVol, targetTension, duckStep);
         currentEscapeBaseVol = Mathf.MoveTowards(currentEscapeBaseVol, targetEscape, duckStep);
 
-        // 3. Apply final volumes
         if (musicSource != null)
         {
             musicSource.volume = currentLabMusicBaseVol * labWeight;

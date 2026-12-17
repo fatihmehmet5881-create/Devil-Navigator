@@ -61,6 +61,7 @@ public class PlayerInventoryWeapon : MonoBehaviour
     public int CurrentAmmoInMag => currentAmmoInMag;
     public int ReserveMagazines => reserveMagazines;
     public float CurrentHealth => currentHealth;
+    public bool IsSurvivalMode => !infiniteReserveMagazines;
 
     public event System.Action<IShootableTarget> OnWeaponFired;
 
@@ -127,6 +128,8 @@ public class PlayerInventoryWeapon : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0f) return;
+
         if (fireTimer > 0f)
         {
             fireTimer -= Time.deltaTime;
@@ -177,6 +180,36 @@ public class PlayerInventoryWeapon : MonoBehaviour
 
         currentAmmoInMag = magazineSize;
         SetWeaponEquipped(true);
+    }
+
+    public void ForceAcquireWeapon(WeaponPickup pickup, bool equipImmediately = true)
+    {
+        if (pickup == null || HasWeapon) return;
+
+        if (cameraTransform == null && Camera.main != null)
+        {
+            cameraTransform = Camera.main.transform;
+        }
+
+        if (cameraTransform == null) return;
+
+        pickup.gameObject.SetActive(true);
+        AcquireWeapon(pickup);
+
+        if (!equipImmediately)
+        {
+            SetWeaponEquipped(false);
+        }
+    }
+
+    public void RestoreSavedState(int ammoInMag, int reserveMags, float health, bool survivalMode)
+    {
+        infiniteReserveMagazines = !survivalMode;
+        showHealthBar = survivalMode;
+        currentAmmoInMag = Mathf.Clamp(ammoInMag, 0, magazineSize);
+        reserveMagazines = Mathf.Max(0, reserveMags);
+        currentHealth = Mathf.Clamp(health, 0f, maxHealth);
+        RefreshHUD();
     }
 
     private void HandleSlotToggleInput()

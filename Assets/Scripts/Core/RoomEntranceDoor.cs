@@ -1,11 +1,17 @@
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(BoxCollider))]
 [RequireComponent(typeof(MeshRenderer))]
 [RequireComponent(typeof(NavMeshObstacle))]
 public class RoomEntranceDoor : MonoBehaviour
 {
+    [Header("Auto-Save Settings")]
+    [Tooltip("Bu kapının açıldığı Quest numarası (Quest1 için 1, Quest2 için 2...).")]
+    [SerializeField] private int questIndex = 1;
+    [SerializeField] private bool autoSaveOnEnter = true;
+
     [Header("Room Exit Door")]
     [SerializeField] private RoomExitDoor roomExitDoor;
 
@@ -19,17 +25,26 @@ public class RoomEntranceDoor : MonoBehaviour
     private BoxCollider doorCollider;
     private MeshRenderer doorRenderer;
     private NavMeshObstacle doorObstacle;
+    private bool hasTriggered = false;
 
     void Awake()
     {
-        doorCollider = GetComponent<BoxCollider>();
-        doorRenderer = GetComponent<MeshRenderer>();
-        doorObstacle = GetComponent<NavMeshObstacle>();
+        CacheComponents();
+    }
+
+    private void CacheComponents()
+    {
+        if (doorCollider == null) doorCollider = GetComponent<BoxCollider>();
+        if (doorRenderer == null) doorRenderer = GetComponent<MeshRenderer>();
+        if (doorObstacle == null) doorObstacle = GetComponent<NavMeshObstacle>();
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!other.CompareTag("Player")) return;
+        if (hasTriggered || !other.CompareTag("Player")) return;
+        hasTriggered = true;
+
+        CacheComponents();
 
         NavMeshAgent agent = other.GetComponent<NavMeshAgent>();
         if (agent != null)
@@ -45,5 +60,31 @@ public class RoomEntranceDoor : MonoBehaviour
         if (roomExitDoor != null) roomExitDoor.CloseDoor(false);
         if (previousRoom != null) previousRoom.SetActive(false);
         if (previousCorridor != null) previousCorridor.SetActive(false);
+
+        if (autoSaveOnEnter)
+        {
+            PlayerInventoryWeapon inv = other.GetComponent<PlayerInventoryWeapon>();
+            GameSaveManager.SaveProgress(SceneManager.GetActiveScene().name, questIndex, inv);
+        }
+    }
+
+    public void LockDoorForCheckpointLoad()
+    {
+        hasTriggered = true;
+        CacheComponents();
+
+        doorCollider.isTrigger = false;
+        doorRenderer.enabled = true;
+        doorObstacle.enabled = true;
+
+        if (roomExitDoor != null) roomExitDoor.CloseDoor(false);
+        if (previousRoom != null) previousRoom.SetActive(false);
+        if (previousCorridor != null) previousCorridor.SetActive(false);
+    }
+
+    public Vector3 GetAutoSpawnPosition()
+    {
+        float offset = Mathf.Max(pushDistance, 2f);
+        return transform.position + Vector3.forward * offset;
     }
 }

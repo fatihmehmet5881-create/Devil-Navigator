@@ -16,6 +16,7 @@ public class PlayerNavController : MonoBehaviour
 
     private NavMeshAgent agent;
     private float verticalLookRotation = 0f;
+    private float sensitivityMultiplier = 1f;
 
     void Start()
     {
@@ -23,8 +24,15 @@ public class PlayerNavController : MonoBehaviour
         agent.speed = moveSpeed;
         agent.updateRotation = false;
 
+        RefreshSensitivity();
+
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
+
+    public void RefreshSensitivity()
+    {
+        sensitivityMultiplier = GameSettingsManager.SensitivityMultiplier;
     }
 
     void Update()
@@ -36,10 +44,12 @@ public class PlayerNavController : MonoBehaviour
     void HandleMouseLook()
     {
         if (playerCamera == null || Mouse.current == null) return;
+        if (Time.timeScale == 0f || Cursor.lockState != CursorLockMode.Locked) return;
 
+        float effectiveSensitivity = mouseSensitivity * sensitivityMultiplier;
         Vector2 mouseDelta = Mouse.current.delta.ReadValue();
-        float mouseX = mouseDelta.x * mouseSensitivity;
-        float mouseY = mouseDelta.y * mouseSensitivity;
+        float mouseX = mouseDelta.x * effectiveSensitivity;
+        float mouseY = mouseDelta.y * effectiveSensitivity;
 
         transform.Rotate(Vector3.up * mouseX);
 
@@ -50,7 +60,7 @@ public class PlayerNavController : MonoBehaviour
 
     void HandleNavMeshMovement()
     {
-        if (Keyboard.current == null) return;
+        if (Keyboard.current == null || Time.timeScale == 0f) return;
 
         float vertical = 0f;
         if (Keyboard.current.wKey.isPressed) vertical += 1f;

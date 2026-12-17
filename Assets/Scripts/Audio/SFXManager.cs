@@ -94,6 +94,14 @@ public class SFXManager : MonoBehaviour
         typeLoopSource.outputAudioMixerGroup = sfxMixerGroup;
     }
 
+    void Start()
+    {
+        if (sfxMixerGroup != null)
+        {
+            GameSettingsManager.ApplyAllAudioSettings(sfxMixerGroup.audioMixer);
+        }
+    }
+
     void OnDestroy()
     {
         if (Instance == this)
