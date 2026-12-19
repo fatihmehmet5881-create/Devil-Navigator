@@ -13,8 +13,15 @@ public class SyncedMusicPlayer : MonoBehaviour
 {
     public static SyncedMusicPlayer Instance { get; private set; }
 
+    private static bool hasPendingTransitionTrack = false;
+    private static MusicMode pendingTransitionMode = MusicMode.Lab;
+    private static float pendingTransitionTime = 0f;
+
     [Header("Mixer")]
     [SerializeField] private AudioMixerGroup musicMixerGroup;
+
+    [Header("Initial Mode")]
+    [SerializeField] private MusicMode initialMusicMode = MusicMode.Lab;
 
     [Header("Audio Sources")]
     [SerializeField] private AudioSource musicSource;
@@ -102,21 +109,102 @@ public class SyncedMusicPlayer : MonoBehaviour
             GameSettingsManager.ApplyAllAudioSettings(musicMixerGroup.audioMixer);
         }
 
-        if (musicSource == null) return;
+        MusicMode startMode = initialMusicMode;
+        float startOffset = 0f;
 
-        musicSource.Stop();
-        musicSource.loop = true;
-        musicSource.volume = currentMode == MusicMode.Lab ? musicVolume : 0f;
-
-        double startTime = AudioSettings.dspTime + 0.1;
-        musicSource.PlayScheduled(startTime);
-
-        if (vocalSource != null)
+        if (hasPendingTransitionTrack)
         {
-            vocalSource.Stop();
-            vocalSource.loop = true;
-            vocalSource.volume = currentMode == MusicMode.Lab ? normalVocalVolume : 0f;
-            vocalSource.PlayScheduled(startTime);
+            startMode = pendingTransitionMode;
+            startOffset = pendingTransitionTime;
+            hasPendingTransitionTrack = false;
+        }
+
+        currentMode = startMode;
+        labWeight = currentMode == MusicMode.Lab ? 1f : 0f;
+        actionWeight = currentMode == MusicMode.Action ? 1f : 0f;
+        tensionWeight = currentMode == MusicMode.Tension ? 1f : 0f;
+        escapeWeight = currentMode == MusicMode.Escape ? 1f : 0f;
+
+        if (musicSource != null)
+        {
+            musicSource.Stop();
+            musicSource.loop = true;
+            musicSource.volume = currentMode == MusicMode.Lab ? musicVolume : 0f;
+
+            double startTime = AudioSettings.dspTime + 0.1;
+            if (currentMode == MusicMode.Lab && startOffset > 0f)
+            {
+                SetClampedSourceTime(musicSource, startOffset);
+            }
+            musicSource.PlayScheduled(startTime);
+
+            if (vocalSource != null)
+            {
+                vocalSource.Stop();
+                vocalSource.loop = true;
+                vocalSource.volume = currentMode == MusicMode.Lab ? normalVocalVolume : 0f;
+                if (currentMode == MusicMode.Lab && startOffset > 0f)
+                {
+                    SetClampedSourceTime(vocalSource, startOffset);
+                }
+                vocalSource.PlayScheduled(startTime);
+            }
+        }
+
+        if (currentMode == MusicMode.Action)
+        {
+            StartSecondaryAtOffset(actionMusicSource, actionMusicVolume, startOffset);
+        }
+        else if (currentMode == MusicMode.Tension)
+        {
+            StartSecondaryAtOffset(tensionMusicSource, tensionMusicVolume, startOffset);
+        }
+        else if (currentMode == MusicMode.Escape)
+        {
+            StartSecondaryAtOffset(escapeMusicSource, escapeMusicVolume, startOffset);
+        }
+    }
+
+    private void StartSecondaryAtOffset(AudioSource source, float volume, float offset)
+    {
+        if (source == null) return;
+        source.loop = true;
+        source.volume = volume;
+        if (offset > 0f)
+        {
+            SetClampedSourceTime(source, offset);
+        }
+        source.Play();
+    }
+
+    private void SetClampedSourceTime(AudioSource source, float timeSeconds)
+    {
+        if (source == null || source.clip == null || source.clip.length <= 0.1f) return;
+        source.time = Mathf.Repeat(timeSeconds, source.clip.length - 0.05f);
+    }
+
+    public void CaptureMusicStateForTransition()
+    {
+        AudioSource activeSource = GetSourceForMode(currentMode);
+        pendingTransitionMode = currentMode;
+        pendingTransitionTime = (activeSource != null && activeSource.isPlaying) ? activeSource.time : 0f;
+        hasPendingTransitionTrack = true;
+    }
+
+    public static void ClearPendingTransition()
+    {
+        hasPendingTransitionTrack = false;
+        pendingTransitionTime = 0f;
+    }
+
+    private AudioSource GetSourceForMode(MusicMode mode)
+    {
+        switch (mode)
+        {
+            case MusicMode.Action: return actionMusicSource;
+            case MusicMode.Tension: return tensionMusicSource;
+            case MusicMode.Escape: return escapeMusicSource;
+            default: return musicSource;
         }
     }
 

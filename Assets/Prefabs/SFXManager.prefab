@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5752846685793791578
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 310245572376949508}
+  - component: {fileID: 3476365299192076529}
+  m_Layer: 0
+  m_Name: SFXManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &310245572376949508
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5752846685793791578}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3476365299192076529
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5752846685793791578}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67e41866ea775504fa7f543ebf8752c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SFXManager
+  sfxMixerGroup: {fileID: 4147270024893681787, guid: 30ed7352cb5e62b4b873cdef4f1cc9a6, type: 2}
+  uiTypeBeepClip: {fileID: 8300000, guid: cbf0ee2f946d1b843a46a04d43f06775, type: 3}
+  buttonPressClip: {fileID: 8300000, guid: 051dae2639190e04089240f266db69fe, type: 3}
+  doorSlideClip: {fileID: 8300000, guid: e912330f5f35c0542820f24cef253eeb, type: 3}
+  checkpointCompleteClip: {fileID: 8300000, guid: 445ac2d2d9b3d0d44b6bed105f754b83, type: 3}
+  cubeDropClip: {fileID: 8300000, guid: 2fc41a3b720d59045906d91dbc080cff, type: 3}
+  cargoPickupClip: {fileID: 8300000, guid: 1cadf6413b856a34597bff838c5ffaf4, type: 3}
+  cargoDropClip: {fileID: 8300000, guid: f95d7a9bb7b3b6f46ac524528426e850, type: 3}
+  quizCorrectClip: {fileID: 8300000, guid: 5c2737d253c049941840fec688dd070c, type: 3}
+  quizWrongClip: {fileID: 8300000, guid: c579736731d99db489028ad4cac0df08, type: 3}
+  gateDropClip: {fileID: 8300000, guid: 339cee363a8ac7444b6f4736901d87a3, type: 3}
+  quest4JumpscareClip: {fileID: 8300000, guid: 96aedae55c5da014d93b4a56fe706d51, type: 3}
+  troopSpawnClip: {fileID: 8300000, guid: a73368a786c6e824ca3023b63d6c9039, type: 3}
+  troopDeathClip: {fileID: 8300000, guid: 99d718e7ee9b0894b9be3d1d3847e6a6, type: 3}
+  towerCollapseClip: {fileID: 8300000, guid: 52635ed2991b52f429da571ea63b21b5, type: 3}
+  laserPistolClip: {fileID: 8300000, guid: 44bda2e3b3b332544bbf2409d27eaffb, type: 3}
+  rangeStepClip: {fileID: 8300000, guid: 5d7333d50ddc91042b07dd82dee7f25a, type: 3}
+  gunShotClip: {fileID: 8300000, guid: 855af4de42ce6744991d9e318fb29d8f, type: 3}
+  bloodSplashClip: {fileID: 8300000, guid: 54f8dde8c1870af4993c7c503ca5e1c0, type: 3}
+  innocentFailClip: {fileID: 8300000, guid: 5077a6c6c0a35004786ea2a9142ce891, type: 3}
+  typeBeepVolume: 0.45
+  buttonPressVolume: 0.75
+  doorSlideVolume: 0.8
+  checkpointCompleteVolume: 0.8
+  cubeDropVolume: 0.85
+  cargoPickupVolume: 0.75
+  cargoDropVolume: 0.8
+  quizCorrectVolume: 0.8
+  quizWrongVolume: 0.8
+  gateDropVolume: 0.9
+  quest4JumpscareVolume: 1
+  troopSpawnVolume: 0.65
+  troopDeathVolume: 0.6
+  towerCollapseVolume: 0.95
+  laserPistolVolume: 0.85
+  rangeStepVolume: 0.45
+  gunShotVolume: 0.85
+  bloodSplashVolume: 0.8
+  innocentFailVolume: 0.9
+  loopTypeSoundWhileTalking: 1
+  typeBeepCooldown: 0.055
