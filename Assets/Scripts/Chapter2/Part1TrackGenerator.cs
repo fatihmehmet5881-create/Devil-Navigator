@@ -3,6 +3,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
+public enum Chapter2PartPhase
+{
+    Part1,
+    Part2,
+    Part3
+}
+
 public enum Part1Difficulty
 {
     Easy,
@@ -31,6 +38,7 @@ public enum Part1SegmentType
 [Serializable]
 public class Part1SegmentBlueprint
 {
+    public Chapter2PartPhase partPhase = Chapter2PartPhase.Part1;
     public Part1SegmentType segmentType = Part1SegmentType.Straight;
     public Part1Difficulty difficulty = Part1Difficulty.Easy;
     [Tooltip("Set to 0 to use the default length for this segment type.")]
@@ -42,11 +50,11 @@ public class Part1SegmentBlueprint
 public class GeneratedTrackSegment
 {
     public int index;
+    public Chapter2PartPhase partPhase;
     public Part1SegmentType type;
     public Part1Difficulty difficulty;
     public GameObject rootObject;
 
-    // World frame at entry & exit
     public Vector3 startPos;
     public Quaternion startHeading;
     public Vector3 endPos;
@@ -55,18 +63,15 @@ public class GeneratedTrackSegment
     public float minGroundY;
     public Bounds worldBounds;
 
-    // Elevation / Hump / Turn parameters
     public float elevationDelta;
     public float humpHeight;
     public float turnRadius;
 
-    // JumpGap / DropJump parameters
     public float gapStartDist;
     public float gapEndDist;
     public float takeoffY;
     public float landingY;
 
-    // Fork geometry & runtime state (all distances relative to segment start)
     public bool isFork;
     public bool is3DFork;
     public float approachEndDist;
@@ -76,18 +81,18 @@ public class GeneratedTrackSegment
     public float laneEndDist;
     public float mergeEndDist;
     public readonly List<RunnerPathBranch> branches = new List<RunnerPathBranch>();
-    public readonly List<int> scheduledWrongOrder = new List<int>();
+    public readonly List<int> scheduledDropOrder = new List<int>();
     public int nextScheduledDropIndex = 0;
     public RunnerPathBranch lockedBranch;
     public RunnerPathBranch fallbackWrongBranch;
     public bool passedMerge;
 
-    // Checkpoint parameters
     public int checkpointNumber;
     public float checkpointSpawnDist;
     public bool checkpointReached;
-    public bool isFinalPart1Platform;
+    public bool isFinalRunPlatform;
     public Part1Difficulty nextTierLabel;
+    public Chapter2PartPhase nextPartLabel;
 
     public void EvaluatePath(float dist, out Vector3 worldPos, out Vector3 worldForward, out bool hasGround, out float groundY)
     {
@@ -225,93 +230,156 @@ public class GeneratedTrackSegment
 
 public class Part1TrackGenerator : MonoBehaviour
 {
-    [Header("Part 1 Extended Track Blueprint (Easy -> Medium -> Hard, 3x Length)")]
+    [Header("Quick Testing")]
+    [Tooltip("Check this to skip Part 1 and start immediately at Part 2 right after the corridor jump.")]
+    [SerializeField] private bool startAtPart2ForTesting = false;
+    [SerializeField] private bool startAtPart3ForTesting = false;
+
+    [Header("Part 2 Combat & Ammo Settings")]
+    [Range(0f, 1f)] [SerializeField] private float ammoBoxSpawnChancePerFork = 0.6f;
+    [SerializeField] private GameObject optionalCustomAmmoPrefab;
+
+    [Header("Chapter 2 Track Blueprint (Part 1 + Part 2)")]
     [SerializeField] private List<Part1SegmentBlueprint> trackBlueprint = new List<Part1SegmentBlueprint>
     {
         // ==========================================
-        // EASY TIER (Section 1 & 2 — 12 segments)
+        // PART 1 — EASY TIER
         // ==========================================
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Straight, difficulty = Part1Difficulty.Easy, customLength = 14f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork2Way, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork2Way, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Straight, difficulty = Part1Difficulty.Easy, customLength = 12f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Straight, difficulty = Part1Difficulty.Easy, customLength = 14f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork2Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork2Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Straight, difficulty = Part1Difficulty.Easy, customLength = 12f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Easy },
 
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork2Way, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Easy },
-
-        // ==========================================
-        // MEDIUM TIER (Section 1, 2 & 3 — 22 segments)
-        // ==========================================
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = 5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork4Way3D, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Medium, customLength = 26f, elevationDelta = 4.2f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Medium },
-
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork4Way3D, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.RampDown, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = -5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Medium, customLength = 26f, elevationDelta = 4.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Medium },
-
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = 5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Medium, customLength = 24f, elevationDelta = 4.2f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork4Way3D, difficulty = Part1Difficulty.Medium },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.RampDown, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = -5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork2Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Easy },
 
         // ==========================================
-        // HARD TIER (Section 1, 2 & 3 — 26 segments)
+        // PART 1 — MEDIUM TIER
         // ==========================================
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Hard, customLength = 22f, elevationDelta = 7f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Hard },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 4.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -6.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Hard },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Hard, customLength = 24f, elevationDelta = 4.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = 5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork4Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Medium, customLength = 26f, elevationDelta = 4.2f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Medium },
 
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Hard, customLength = 18f, elevationDelta = 5.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Hard },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Hard },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Hard },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork4Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.RampDown, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = -5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Medium, customLength = 26f, elevationDelta = 4.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Medium },
 
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Hard, customLength = 24f, elevationDelta = 4.8f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Hard },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Hard, customLength = 20f, elevationDelta = 7f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 4.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Hard },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Hard },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7.5f },
-        new Part1SegmentBlueprint { segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Hard }
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = 5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Medium, customLength = 24f, elevationDelta = 4.2f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork4Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.RampDown, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = -5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Medium },
+
+        // ==========================================
+        // PART 1 — HARD TIER
+        // ==========================================
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Hard, customLength = 22f, elevationDelta = 7f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 4.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -6.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Hard, customLength = 24f, elevationDelta = 4.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Hard },
+
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Hard, customLength = 18f, elevationDelta = 5.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Hard },
+
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Hard, customLength = 24f, elevationDelta = 4.8f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Hard, customLength = 20f, elevationDelta = 7f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 4.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part1, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Hard },
+
+        // ==========================================
+        // PART 2 — EASY TIER (Weapon Auto-Equipped, 1-Hit Breakables)
+        // ==========================================
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Straight, difficulty = Part1Difficulty.Easy, customLength = 14f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork2Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork3Way, difficulty = Part1Difficulty.Easy },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Easy },
+
+        // ==========================================
+        // PART 2 — MEDIUM TIER (1-Hit & 3-Hit Breakables, mostly 3-Hit)
+        // ==========================================
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = 5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork4Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Medium, customLength = 24f, elevationDelta = 4.2f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork4Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Medium },
+
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.RampDown, difficulty = Part1Difficulty.Medium, customLength = 20f, elevationDelta = -5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.JumpGap, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Medium },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Medium },
+
+        // ==========================================
+        // PART 2 — HARD TIER (1/3/5-Hit Breakables, mostly 3-Hit)
+        // ==========================================
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.RampUp, difficulty = Part1Difficulty.Hard, customLength = 20f, elevationDelta = 7f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 4.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -6.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Hard },
+
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Hump, difficulty = Part1Difficulty.Hard, customLength = 24f, elevationDelta = 4.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.TurnLeft, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Fork5Way3D, difficulty = Part1Difficulty.Hard, elevationDelta = 4.5f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.TurnRight, difficulty = Part1Difficulty.Hard },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.DropJump, difficulty = Part1Difficulty.Hard, elevationDelta = -7f },
+        new Part1SegmentBlueprint { partPhase = Chapter2PartPhase.Part2, segmentType = Part1SegmentType.Checkpoint, difficulty = Part1Difficulty.Hard }
     };
 
     [Header("Platform Dimensions")]
@@ -346,7 +414,6 @@ public class Part1TrackGenerator : MonoBehaviour
     [SerializeField] private float fork3DRampLength = 7.5f;
     [SerializeField] private float fork3DFlatMiddleLength = 11f;
     [SerializeField] private float forkExitDeckLength = 7f;
-    [Tooltip("Center-to-center spacing between adjacent branches (larger than branchWidth so zero overlap).")]
     [SerializeField] private float forkLaneSpacing = 5.0f;
     [SerializeField] private float forkBranchWidth = 2.8f;
 
@@ -365,10 +432,16 @@ public class Part1TrackGenerator : MonoBehaviour
     [SerializeField] private Color navBlueColor = new Color(0.12f, 0.62f, 1f, 1f);
     [SerializeField] private Color navGreenColor = new Color(0.12f, 1f, 0.42f, 1f);
     [SerializeField] private Color trapRedColor = new Color(1f, 0.14f, 0.22f, 1f);
+    [SerializeField] private Color breakable1HpColor = new Color(1f, 0.90f, 0.18f, 1f);
+    [SerializeField] private Color breakable3HpColor = new Color(1f, 0.52f, 0.10f, 1f);
+    [SerializeField] private Color breakable5HpColor = new Color(0.92f, 0.18f, 1f, 1f);
     [SerializeField] private float edgeEmissionIntensity = 2.6f;
     [SerializeField] private float navEmissionIntensity = 2.1f;
 
     public bool IsInitialized { get; private set; }
+    public Chapter2PartPhase InitialPartPhase =>
+        startAtPart3ForTesting ? Chapter2PartPhase.Part3 :
+        (startAtPart2ForTesting ? Chapter2PartPhase.Part2 : Chapter2PartPhase.Part1);
     public IReadOnlyList<GeneratedTrackSegment> ActiveSegments => activeSegments;
 
     private readonly List<GeneratedTrackSegment> activeSegments = new List<GeneratedTrackSegment>();
@@ -378,6 +451,7 @@ public class Part1TrackGenerator : MonoBehaviour
     private GameObject landingDecorRoot;
     private Transform cachedLandingPlatform;
     private bool landingPlatformCleanedUp = false;
+    private int activeBlueprintStartOffset = 0;
 
     private Material coreMat;
     private Material easyEdgeMat;
@@ -386,8 +460,6 @@ public class Part1TrackGenerator : MonoBehaviour
     private Material checkpointEdgeMat;
     private Material jumpLipMat;
     private Material staticNavBlueMat;
-    private Material trapCubeCoreMat;
-    private Material trapCubeEdgeMat;
 
     private Vector3 initialLandingFootPos;
     private Vector3 initialLandingEndPos;
@@ -410,13 +482,30 @@ public class Part1TrackGenerator : MonoBehaviour
 
         if (trackRoot == null)
         {
-            GameObject root = new GameObject("Part1_ProceduralTrack");
+            GameObject root = new GameObject("Chapter2_ProceduralTrack");
             root.transform.SetParent(transform, false);
             trackRoot = root.transform;
         }
 
         cachedLandingPlatform = landingPlatform;
         landingPlatformCleanedUp = false;
+
+        activeBlueprintStartOffset = 0;
+        if (startAtPart3ForTesting)
+        {
+            activeBlueprintStartOffset = trackBlueprint.Count;
+        }
+        else if (startAtPart2ForTesting)
+        {
+            for (int i = 0; i < trackBlueprint.Count; i++)
+            {
+                if (trackBlueprint[i].partPhase == Chapter2PartPhase.Part2)
+                {
+                    activeBlueprintStartOffset = i;
+                    break;
+                }
+            }
+        }
 
         Bounds bounds = GetObjectWorldBounds(landingPlatform);
         float landingZ = Mathf.Lerp(bounds.min.z, bounds.max.z, 0.35f);
@@ -427,11 +516,10 @@ public class Part1TrackGenerator : MonoBehaviour
 
         ClearAllSegments();
 
-        // Segment 0: virtual runoff deck across the player's landing platform
         GeneratedTrackSegment landingSeg = CreateLandingRunoffSegment();
         activeSegments.Add(landingSeg);
 
-        BuildBlueprintsFromIndex(0, landingSeg.endPos, landingSeg.endHeading);
+        BuildBlueprintsFromIndex(activeBlueprintStartOffset, landingSeg.endPos, landingSeg.endHeading);
 
         IsInitialized = true;
         return initialLandingFootPos;
@@ -447,11 +535,11 @@ public class Part1TrackGenerator : MonoBehaviour
             ClearAllSegments();
             GeneratedTrackSegment landingSeg = CreateLandingRunoffSegment();
             activeSegments.Add(landingSeg);
-            BuildBlueprintsFromIndex(0, landingSeg.endPos, landingSeg.endHeading);
+            BuildBlueprintsFromIndex(activeBlueprintStartOffset, landingSeg.endPos, landingSeg.endHeading);
             return;
         }
 
-        int nextBlueprintIdx = checkpointSegmentIndex; // Segment 0 is LandingRunoff, so Segment i maps to blueprint[i - 1]
+        int nextBlueprintIdx = activeBlueprintStartOffset + checkpointSegmentIndex;
         Vector3 cursorPos = checkpointSeg.endPos;
         Quaternion cursorHeading = checkpointSeg.endHeading;
 
@@ -492,6 +580,72 @@ public class Part1TrackGenerator : MonoBehaviour
         }
     }
 
+    private int part3InfiniteCycle = 0;
+
+    public void EnsurePart3InfiniteBuffer(int currentSegmentIndex, int bossPhase, int bufferAhead = 5)
+    {
+        EnsureMaterials();
+
+        if (activeSegments.Count == 0) return;
+        GeneratedTrackSegment lastSeg = activeSegments[activeSegments.Count - 1];
+
+        while (lastSeg.index < currentSegmentIndex + bufferAhead)
+        {
+            int nextIdx = lastSeg.index + 1;
+            part3InfiniteCycle++;
+
+            Part1SegmentType nextType;
+            float customLen = 0f;
+            float elev = 0f;
+
+            // In Phase 3, every 3rd segment is a Boss Path-Breaking Straight/Jump!
+            if (bossPhase >= 3 && part3InfiniteCycle % 3 == 0)
+            {
+                nextType = Part1SegmentType.JumpGap;
+            }
+            else
+            {
+                int roll = part3InfiniteCycle % 5;
+                if (roll == 1) { nextType = Part1SegmentType.Fork4Way3D; elev = 3.5f; }
+                else if (roll == 2) { nextType = Part1SegmentType.DropJump; elev = -6.5f; }
+                else if (roll == 3) { nextType = Part1SegmentType.Fork5Way3D; elev = 4.5f; }
+                else if (roll == 4) { nextType = Part1SegmentType.Hump; customLen = 24f; elev = 4.2f; }
+                else { nextType = Part1SegmentType.JumpGap; }
+            }
+
+            GeneratedTrackSegment seg = new GeneratedTrackSegment
+            {
+                index = nextIdx,
+                partPhase = Chapter2PartPhase.Part3,
+                type = nextType,
+                difficulty = Part1Difficulty.Hard,
+                startPos = lastSeg.endPos,
+                startHeading = lastSeg.endHeading,
+                endHeading = lastSeg.endHeading,
+                minGroundY = lastSeg.endPos.y
+            };
+
+            GameObject segObj = new GameObject($"Seg_{nextIdx:00}_Part3_Infinite_{nextType}");
+            segObj.transform.SetParent(trackRoot, false);
+            seg.rootObject = segObj;
+
+            Material edgeMat = hardEdgeMat;
+            switch (nextType)
+            {
+                case Part1SegmentType.Hump: BuildHumpSegment(seg, customLen, elev, edgeMat); break;
+                case Part1SegmentType.DropJump: BuildJumpSegment(seg, hardDropJumpGap, elev, edgeMat); break;
+                case Part1SegmentType.JumpGap: BuildJumpSegment(seg, hardJumpGap, 0f, edgeMat); break;
+                case Part1SegmentType.Fork4Way3D: BuildForkSegment(seg, 4, true, elev, edgeMat); break;
+                case Part1SegmentType.Fork5Way3D: BuildForkSegment(seg, 5, true, elev, edgeMat); break;
+                default: BuildStraightSegment(seg, 20f, edgeMat); break;
+            }
+
+            ComputeSegmentBounds(seg);
+            activeSegments.Add(seg);
+            lastSeg = seg;
+        }
+    }
+
     public GeneratedTrackSegment GetSegmentByIndex(int segmentIndex)
     {
         for (int i = 0; i < activeSegments.Count; i++)
@@ -523,6 +677,7 @@ public class Part1TrackGenerator : MonoBehaviour
         return new GeneratedTrackSegment
         {
             index = 0,
+            partPhase = InitialPartPhase,
             type = Part1SegmentType.LandingRunoff,
             difficulty = Part1Difficulty.Easy,
             startPos = initialLandingFootPos,
@@ -534,7 +689,9 @@ public class Part1TrackGenerator : MonoBehaviour
             worldBounds = b,
             checkpointNumber = 0,
             checkpointSpawnDist = 0f,
-            checkpointReached = true
+            checkpointReached = true,
+            nextPartLabel = InitialPartPhase,
+            nextTierLabel = Part1Difficulty.Easy
         };
     }
 
@@ -556,7 +713,7 @@ public class Part1TrackGenerator : MonoBehaviour
         Quaternion cursorHeading = startHeading;
 
         int checkpointCounter = 0;
-        for (int i = 0; i < startBlueprintIndex && i < trackBlueprint.Count; i++)
+        for (int i = activeBlueprintStartOffset; i < startBlueprintIndex && i < trackBlueprint.Count; i++)
         {
             if (trackBlueprint[i].segmentType == Part1SegmentType.Checkpoint)
             {
@@ -567,11 +724,12 @@ public class Part1TrackGenerator : MonoBehaviour
         for (int i = startBlueprintIndex; i < trackBlueprint.Count; i++)
         {
             Part1SegmentBlueprint bp = trackBlueprint[i];
-            int segIndex = i + 1;
+            int segIndex = (i - activeBlueprintStartOffset) + 1;
 
             GeneratedTrackSegment seg = new GeneratedTrackSegment
             {
                 index = segIndex,
+                partPhase = bp.partPhase,
                 type = bp.segmentType,
                 difficulty = bp.difficulty,
                 startPos = cursorPos,
@@ -580,7 +738,7 @@ public class Part1TrackGenerator : MonoBehaviour
                 minGroundY = cursorPos.y
             };
 
-            GameObject segObj = new GameObject($"Segment_{segIndex:00}_{bp.difficulty}_{bp.segmentType}");
+            GameObject segObj = new GameObject($"Seg_{segIndex:00}_{bp.partPhase}_{bp.difficulty}_{bp.segmentType}");
             segObj.transform.SetParent(trackRoot, false);
             seg.rootObject = segObj;
 
@@ -659,8 +817,10 @@ public class Part1TrackGenerator : MonoBehaviour
                 {
                     checkpointCounter++;
                     seg.checkpointNumber = checkpointCounter;
-                    seg.isFinalPart1Platform = (i == trackBlueprint.Count - 1);
-                    seg.nextTierLabel = (i + 1 < trackBlueprint.Count) ? trackBlueprint[i + 1].difficulty : bp.difficulty;
+                    bool isLastBlueprintItem = (i == trackBlueprint.Count - 1);
+                    seg.isFinalRunPlatform = false;
+                    seg.nextTierLabel = isLastBlueprintItem ? Part1Difficulty.Hard : trackBlueprint[i + 1].difficulty;
+                    seg.nextPartLabel = isLastBlueprintItem ? Chapter2PartPhase.Part3 : trackBlueprint[i + 1].partPhase;
                     BuildCheckpointSegment(seg, bp.customLength > 0f ? bp.customLength : checkpointLength);
                     break;
                 }
@@ -672,6 +832,27 @@ public class Part1TrackGenerator : MonoBehaviour
             cursorPos = seg.endPos;
             cursorHeading = seg.endHeading;
         }
+        // Automatically append the Part 3 boss intro straight runway after Part 2
+        int introSegIndex = (trackBlueprint.Count - activeBlueprintStartOffset) + 1;
+        GeneratedTrackSegment introSeg = new GeneratedTrackSegment
+        {
+            index = introSegIndex,
+            partPhase = Chapter2PartPhase.Part3,
+            type = Part1SegmentType.Straight,
+            difficulty = Part1Difficulty.Hard,
+            startPos = cursorPos,
+            startHeading = cursorHeading,
+            endHeading = cursorHeading,
+            minGroundY = cursorPos.y
+        };
+
+        GameObject introObj = new GameObject($"Seg_{introSegIndex:00}_Part3_BossIntroRunway");
+        introObj.transform.SetParent(trackRoot, false);
+        introSeg.rootObject = introObj;
+
+        BuildStraightSegment(introSeg, 55f, hardEdgeMat);
+        ComputeSegmentBounds(introSeg);
+        activeSegments.Add(introSeg);
     }
 
     private void BuildStraightSegment(GeneratedTrackSegment seg, float length, Material edgeMat)
@@ -901,29 +1082,80 @@ public class Part1TrackGenerator : MonoBehaviour
             false
         );
 
-        // 3. Randomize ONE safe lane and shuffle wrong lane drop order
-        int safeLaneIndex = UnityEngine.Random.Range(0, laneCount);
-        seg.scheduledWrongOrder.Clear();
-        for (int i = 0; i < laneCount; i++)
+        // 3. Assign lane rules:
+        // Part 1: 1 completely clear lane (isSafe=true, hasDestructible=false), rest indestructible (isSafe=false)
+        // Part 2: 1-2 breakable lanes (isSafe=true, hasDestructible=true), rest indestructible (isSafe=false)
+        bool[] laneIsSafe = new bool[laneCount];
+        bool[] laneHasDestructible = new bool[laneCount];
+        int[] laneBreakableHp = new int[laneCount];
+
+        if (seg.partPhase == Chapter2PartPhase.Part1)
         {
-            if (i != safeLaneIndex) seg.scheduledWrongOrder.Add(i);
+            int safeIdx = UnityEngine.Random.Range(0, laneCount);
+            for (int i = 0; i < laneCount; i++)
+            {
+                laneIsSafe[i] = (i == safeIdx);
+                laneHasDestructible[i] = false;
+            }
+        }
+        else
+        {
+            List<int> indices = new List<int>(laneCount);
+            for (int i = 0; i < laneCount; i++) indices.Add(i);
+            ShuffleList(indices);
+
+            int breakableCount = laneCount >= 4 ? (UnityEngine.Random.value < 0.45f ? 2 : 1) : 1;
+            for (int k = 0; k < laneCount; k++)
+            {
+                int laneIdx = indices[k];
+                if (k < breakableCount)
+                {
+                    laneIsSafe[laneIdx] = true;
+                    laneHasDestructible[laneIdx] = true;
+                    laneBreakableHp[laneIdx] = RollBreakableHpForDifficulty(seg.difficulty);
+                }
+                else
+                {
+                    laneIsSafe[laneIdx] = false;
+                    laneHasDestructible[laneIdx] = false;
+                }
+            }
         }
 
-        for (int i = seg.scheduledWrongOrder.Count - 1; i > 0; i--)
+        // Schedule drop order for all lanes that have a falling obstacle
+        seg.scheduledDropOrder.Clear();
+        for (int i = 0; i < laneCount; i++)
         {
-            int swap = UnityEngine.Random.Range(0, i + 1);
-            int tmp = seg.scheduledWrongOrder[i];
-            seg.scheduledWrongOrder[i] = seg.scheduledWrongOrder[swap];
-            seg.scheduledWrongOrder[swap] = tmp;
+            if (!laneIsSafe[i] || laneHasDestructible[i])
+            {
+                seg.scheduledDropOrder.Add(i);
+            }
+        }
+        ShuffleList(seg.scheduledDropOrder);
+
+        // Part 2 Ammo Box: max 1 per fork, ONLY on passable (laneIsSafe == true) lanes
+        int ammoBranchIndex = -1;
+        if (seg.partPhase != Chapter2PartPhase.Part1 && UnityEngine.Random.value <= ammoBoxSpawnChancePerFork)
+        {
+            List<int> passableLanes = new List<int>();
+            for (int i = 0; i < laneCount; i++)
+            {
+                if (laneIsSafe[i]) passableLanes.Add(i);
+            }
+            if (passableLanes.Count > 0)
+            {
+                ammoBranchIndex = passableLanes[UnityEngine.Random.Range(0, passableLanes.Count)];
+            }
         }
 
         float minY = Mathf.Min(seg.startPos.y, seg.endPos.y);
 
-        // 4. Build completely separated parallel lanes
+        // 4. Build separated parallel lanes
         for (int i = 0; i < laneCount; i++)
         {
             float laneX = (i - (laneCount - 1) * 0.5f) * forkLaneSpacing;
-            bool isSafe = (i == safeLaneIndex);
+            bool isSafe = laneIsSafe[i];
+            bool hasDestructible = laneHasDestructible[i];
 
             float peakY = 0f;
             if (is3D)
@@ -940,7 +1172,8 @@ public class Part1TrackGenerator : MonoBehaviour
 
             minY = Mathf.Min(minY, seg.startPos.y + peakY);
 
-            GameObject branchObj = new GameObject($"Branch_{i}_{(isSafe ? "SAFE" : "TRAP")}");
+            string tagLabel = !isSafe ? "UNBREAKABLE" : (hasDestructible ? $"BREAKABLE_{laneBreakableHp[i]}HP" : "CLEAR");
+            GameObject branchObj = new GameObject($"Branch_{i}_{tagLabel}");
             branchObj.transform.SetParent(seg.rootObject.transform, false);
 
             List<Renderer> navStrips = new List<Renderer>();
@@ -997,9 +1230,28 @@ public class Part1TrackGenerator : MonoBehaviour
             Vector3 trapWorldPos = seg.startPos + fwd * trapDist + right * laneX + Vector3.up * (trapY + trapCubeScale.y * 0.5f);
 
             GameObject trapCubeObj = null;
-            if (!isSafe)
+            RunnerDestructibleObstacle obstacleComp = null;
+
+            if (!isSafe || hasDestructible)
             {
-                trapCubeObj = CreateTrapCubeVisual(branchObj.transform, trapWorldPos, seg.startHeading);
+                bool indestructible = !isSafe;
+                int hp = hasDestructible ? laneBreakableHp[i] : 0;
+                trapCubeObj = CreateObstacleVisual(branchObj.transform, trapWorldPos, seg.startHeading, indestructible, hp, out obstacleComp);
+            }
+
+            RunnerAmmoPickup ammoPickup = null;
+            float ammoDist = 0f;
+            if (i == ammoBranchIndex)
+            {
+                ammoDist = is3D
+                    ? (seg.entryRampEndDist + fork3DFlatMiddleLength * 0.72f)
+                    : (seg.laneStartDist + forkFlatLaneLength * 0.72f);
+                Vector3 ammoPos = seg.startPos + fwd * ammoDist + right * laneX + Vector3.up * (trapY + 1.2f);
+
+                GameObject ammoObj = new GameObject("RunnerAmmoPickup");
+                ammoObj.transform.SetParent(branchObj.transform, false);
+                ammoPickup = ammoObj.AddComponent<RunnerAmmoPickup>();
+                ammoPickup.Initialize(ammoPos, 1, optionalCustomAmmoPrefab);
             }
 
             RunnerPathBranch branch = branchObj.AddComponent<RunnerPathBranch>();
@@ -1010,15 +1262,19 @@ public class Part1TrackGenerator : MonoBehaviour
                 peakY,
                 trapDist,
                 isSafe,
+                hasDestructible,
                 navStrips,
                 trapCubeObj,
+                obstacleComp,
                 trapWorldPos,
                 trapDropHeight,
                 trapDropDuration,
                 navBlueColor,
                 navGreenColor,
                 trapRedColor,
-                navEmissionIntensity
+                navEmissionIntensity,
+                ammoPickup,
+                ammoDist
             );
 
             seg.branches.Add(branch);
@@ -1051,6 +1307,80 @@ public class Part1TrackGenerator : MonoBehaviour
             edgeMat,
             true
         );
+    }
+
+    private int RollBreakableHpForDifficulty(Part1Difficulty diff)
+    {
+        switch (diff)
+        {
+            case Part1Difficulty.Easy:
+                return 1;
+
+            case Part1Difficulty.Medium:
+                return UnityEngine.Random.value < 0.70f ? 3 : 1;
+
+            case Part1Difficulty.Hard:
+                float r = UnityEngine.Random.value;
+                if (r < 0.55f) return 3;
+                if (r < 0.85f) return 5;
+                return 1;
+
+            default:
+                return 1;
+        }
+    }
+
+    private GameObject CreateObstacleVisual(
+        Transform parent,
+        Vector3 targetPos,
+        Quaternion rot,
+        bool indestructible,
+        int hitPoints,
+        out RunnerDestructibleObstacle obstacleComp)
+    {
+        GameObject obj = new GameObject(indestructible ? "UnbreakableObstacle" : $"BreakableObstacle_{hitPoints}HP");
+        obj.transform.SetParent(parent, false);
+        obj.transform.position = targetPos;
+        obj.transform.rotation = rot;
+
+        Color coreCol;
+        Color accentCol;
+
+        if (indestructible)
+        {
+            coreCol = new Color(0.14f, 0.04f, 0.06f, 1f);
+            accentCol = trapRedColor;
+        }
+        else if (hitPoints <= 1)
+        {
+            coreCol = new Color(0.18f, 0.16f, 0.05f, 1f);
+            accentCol = breakable1HpColor;
+        }
+        else if (hitPoints <= 3)
+        {
+            coreCol = new Color(0.20f, 0.10f, 0.04f, 1f);
+            accentCol = breakable3HpColor;
+        }
+        else
+        {
+            coreCol = new Color(0.17f, 0.05f, 0.20f, 1f);
+            accentCol = breakable5HpColor;
+        }
+
+        obstacleComp = obj.AddComponent<RunnerDestructibleObstacle>();
+        obstacleComp.Initialize(indestructible, hitPoints, trapCubeScale, coreCol, accentCol, edgeEmissionIntensity * 1.1f);
+        return obj;
+    }
+
+    private void ShuffleList<T>(List<T> list)
+    {
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int swap = UnityEngine.Random.Range(0, i + 1);
+            T tmp = list[i];
+            list[i] = list[swap];
+            list[swap] = tmp;
+        }
     }
 
     private void ComputeSegmentBounds(GeneratedTrackSegment seg)
@@ -1182,23 +1512,6 @@ public class Part1TrackGenerator : MonoBehaviour
         return null;
     }
 
-    private GameObject CreateTrapCubeVisual(Transform parent, Vector3 targetPos, Quaternion rot)
-    {
-        GameObject trapRoot = new GameObject("TrapCube");
-        trapRoot.transform.SetParent(parent, false);
-        trapRoot.transform.position = targetPos;
-        trapRoot.transform.rotation = rot;
-
-        CreateLocalBox(trapRoot.transform, "TrapCore", Vector3.zero, trapCubeScale, trapCubeCoreMat, false);
-
-        float bandThick = 0.18f;
-        CreateLocalBox(trapRoot.transform, "BandTop", new Vector3(0f, trapCubeScale.y * 0.45f, 0f), new Vector3(trapCubeScale.x + 0.08f, bandThick, trapCubeScale.z + 0.08f), trapCubeEdgeMat, false);
-        CreateLocalBox(trapRoot.transform, "BandMid", Vector3.zero, new Vector3(trapCubeScale.x + 0.08f, bandThick, trapCubeScale.z + 0.08f), trapCubeEdgeMat, false);
-        CreateLocalBox(trapRoot.transform, "BandBot", new Vector3(0f, -trapCubeScale.y * 0.45f, 0f), new Vector3(trapCubeScale.x + 0.08f, bandThick, trapCubeScale.z + 0.08f), trapCubeEdgeMat, false);
-
-        return trapRoot;
-    }
-
     private void AddOrientedNeonFrame(Transform parent, Vector3 topCenter, Quaternion rot, float width, float length, Material edgeMat)
     {
         Vector3 right = rot * Vector3.right;
@@ -1289,8 +1602,6 @@ public class Part1TrackGenerator : MonoBehaviour
         checkpointEdgeMat = CreateLitMaterial(neonCheckpointEdgeColor, neonCheckpointEdgeColor, edgeEmissionIntensity, 0.1f, 0.85f);
         jumpLipMat = CreateLitMaterial(neonJumpLipColor, neonJumpLipColor, edgeEmissionIntensity, 0.1f, 0.85f);
         staticNavBlueMat = CreateLitMaterial(navBlueColor, navBlueColor, navEmissionIntensity, 0.1f, 0.8f);
-        trapCubeCoreMat = CreateLitMaterial(new Color(0.14f, 0.04f, 0.06f, 1f), Color.black, 0f, 0.35f, 0.55f);
-        trapCubeEdgeMat = CreateLitMaterial(trapRedColor, trapRedColor, edgeEmissionIntensity * 1.15f, 0.1f, 0.85f);
     }
 
     private Material CreateLitMaterial(Color baseColor, Color emissionColor, float emissionIntensity, float metallic, float smoothness)

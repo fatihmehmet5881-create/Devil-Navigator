@@ -45,6 +45,7 @@ public class Chapter2Manager : MonoBehaviour
         StartCoroutine(FadeInRoutine());
     }
 
+    [System.Obsolete]
     private void InitializePlayerWeaponAndState()
     {
         if (playerInventoryWeapon == null) return;
@@ -57,6 +58,7 @@ public class Chapter2Manager : MonoBehaviour
 
         if (GameSaveManager.ShouldLoadFromSave)
         {
+            int savedCheckpoint = GameSaveManager.SavedQuestIndex;
             GameSaveManager.ConsumeLoadFlag();
 
             if (GameSaveManager.HasSavedPlayerState)
@@ -67,6 +69,17 @@ public class Chapter2Manager : MonoBehaviour
                     GameSaveManager.SavedHealth,
                     GameSaveManager.SavedSurvivalMode
                 );
+            }
+
+            if (savedCheckpoint > 0)
+            {
+                Chapter2RunnerController runner = FindFirstObjectByType<Chapter2RunnerController>();
+                CorridorJumpTrigger jumpTrigger = FindFirstObjectByType<CorridorJumpTrigger>();
+                if (runner != null && jumpTrigger != null && jumpTrigger.LandingPlatform != null)
+                {
+                    jumpTrigger.DisableTrigger();
+                    runner.ResumeFromSavedCheckpoint(jumpTrigger.LandingPlatform, savedCheckpoint);
+                }
             }
         }
         else

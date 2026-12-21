@@ -10,13 +10,23 @@ public class RunnerPathBranch : MonoBehaviour
     public float PeakLocalY { get; private set; }
     public float TrapDistAlongSegment { get; private set; }
     public bool IsSafe { get; private set; }
+    public bool HasDestructibleObstacle { get; private set; }
     public bool IsLocked { get; private set; }
     public bool IsCrushed { get; private set; }
     public bool IsTrapDropStarted { get; private set; }
     public float SelectionProgress { get; private set; }
 
+    public RunnerDestructibleObstacle Obstacle => obstacleComponent;
+    public RunnerAmmoPickup AmmoPickup => ammoPickupComponent;
+    public float AmmoDistAlongSegment { get; private set; }
+
+    public bool IsCurrentlyBlocked =>
+        !IsSafe || (HasDestructibleObstacle && obstacleComponent != null && !obstacleComponent.IsDestroyed);
+
     private readonly List<Material> stripMaterials = new List<Material>();
     private GameObject trapCube;
+    private RunnerDestructibleObstacle obstacleComponent;
+    private RunnerAmmoPickup ammoPickupComponent;
     private Vector3 trapTargetWorldPos;
     private float trapDropHeight;
     private float trapDropDuration;
@@ -35,15 +45,19 @@ public class RunnerPathBranch : MonoBehaviour
         float peakLocalY,
         float trapDistAlongSegment,
         bool isSafe,
+        bool hasDestructibleObstacle,
         List<Renderer> navStripRenderers,
         GameObject trapCubeObj,
+        RunnerDestructibleObstacle destructibleObstacle,
         Vector3 trapTargetPos,
         float dropHeight,
         float dropDuration,
         Color blueColor,
         Color greenColor,
         Color redColor,
-        float emission)
+        float emission,
+        RunnerAmmoPickup ammoPickup = null,
+        float ammoDist = 0f)
     {
         SegmentIndex = segmentIndex;
         BranchIndex = branchIndex;
@@ -51,12 +65,16 @@ public class RunnerPathBranch : MonoBehaviour
         PeakLocalY = peakLocalY;
         TrapDistAlongSegment = trapDistAlongSegment;
         IsSafe = isSafe;
+        HasDestructibleObstacle = hasDestructibleObstacle;
         IsLocked = false;
         IsCrushed = false;
         IsTrapDropStarted = false;
         SelectionProgress = 0f;
 
         trapCube = trapCubeObj;
+        obstacleComponent = destructibleObstacle;
+        ammoPickupComponent = ammoPickup;
+        AmmoDistAlongSegment = ammoDist;
         trapTargetWorldPos = trapTargetPos;
         trapDropHeight = dropHeight;
         trapDropDuration = dropDuration;
@@ -116,13 +134,18 @@ public class RunnerPathBranch : MonoBehaviour
 
     public void TriggerTrapDrop(bool playSound = true)
     {
-        if (IsSafe || IsTrapDropStarted) return;
+        if (IsTrapDropStarted) return;
+        if (IsSafe && !HasDestructibleObstacle) return;
 
         IsTrapDropStarted = true;
-        IsCrushed = true;
-        SelectionProgress = 0f;
 
-        ApplyStripColor(crushedRedColor);
+        // Indestructible wrong lanes become red & unselectable; destructible lanes stay selectable so the player can shoot & pass!
+        if (!IsSafe)
+        {
+            IsCrushed = true;
+            SelectionProgress = 0f;
+            ApplyStripColor(crushedRedColor);
+        }
 
         if (trapCube != null)
         {

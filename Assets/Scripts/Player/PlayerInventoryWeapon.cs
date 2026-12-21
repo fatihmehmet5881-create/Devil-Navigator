@@ -71,6 +71,9 @@ public class PlayerInventoryWeapon : MonoBehaviour
     private bool isReloading = false;
     private int currentAmmoInMag;
     private float fireTimer = 0f;
+    private bool allowCombatWithoutNavController = false;
+    private bool hideCrosshairExternally = false;
+    private Coroutine reloadRoutine;
 
     private Vector3 currentRecoilOffset;
     private float currentRecoilPitch;
@@ -128,21 +131,32 @@ public class PlayerInventoryWeapon : MonoBehaviour
 
     void Update()
     {
-        if (Time.timeScale == 0f) return;
+        if (Time.timeScale == 0f || PauseMenuController.IsPaused) return;
 
         if (fireTimer > 0f)
         {
-            fireTimer -= Time.deltaTime;
+            fireTimer -= Time.unscaledDeltaTime;
         }
 
         UpdateWeaponTransform();
 
-        if (playerNavController != null && !playerNavController.enabled) return;
+        if (!allowCombatWithoutNavController && playerNavController != null && !playerNavController.enabled) return;
         if (Keyboard.current == null) return;
 
         HandlePickupInput();
         HandleSlotToggleInput();
         HandleCombatInput();
+    }
+
+    public void SetAllowCombatWithoutNavController(bool allow)
+    {
+        allowCombatWithoutNavController = allow;
+    }
+
+    public void SetExternalCrosshairHidden(bool hidden)
+    {
+        hideCrosshairExternally = hidden;
+        RefreshHUD();
     }
 
     private void HandlePickupInput()
@@ -204,6 +218,9 @@ public class PlayerInventoryWeapon : MonoBehaviour
 
     public void RestoreSavedState(int ammoInMag, int reserveMags, float health, bool survivalMode)
     {
+        CancelActiveReload();
+        fireTimer = 0f;
+
         infiniteReserveMagazines = !survivalMode;
         showHealthBar = survivalMode;
         currentAmmoInMag = Mathf.Clamp(ammoInMag, 0, magazineSize);
@@ -228,11 +245,9 @@ public class PlayerInventoryWeapon : MonoBehaviour
 
         isWeaponEquipped = equipped;
 
-        if (!isWeaponEquipped && isReloading)
+        if (!isWeaponEquipped)
         {
-            StopAllCoroutines();
-            isReloading = false;
-            reloadTiltAngle = 0f;
+            CancelActiveReload();
         }
 
         if (weaponTransform != null)
@@ -246,6 +261,18 @@ public class PlayerInventoryWeapon : MonoBehaviour
         }
 
         RefreshHUD();
+    }
+
+    private void CancelActiveReload()
+    {
+        if (reloadRoutine != null)
+        {
+            StopCoroutine(reloadRoutine);
+            reloadRoutine = null;
+        }
+
+        isReloading = false;
+        reloadTiltAngle = 0f;
     }
 
     private void HandleCombatInput()
@@ -318,7 +345,7 @@ public class PlayerInventoryWeapon : MonoBehaviour
         if (isReloading) return;
         if (!infiniteReserveMagazines && reserveMagazines <= 0) return;
 
-        StartCoroutine(ReloadRoutine());
+        reloadRoutine = StartCoroutine(ReloadRoutine());
     }
 
     private IEnumerator ReloadRoutine()
@@ -329,7 +356,11 @@ public class PlayerInventoryWeapon : MonoBehaviour
         float elapsed = 0f;
         while (elapsed < reloadDuration)
         {
-            elapsed += Time.deltaTime;
+            if (Time.timeScale > 0f && !PauseMenuController.IsPaused)
+            {
+                elapsed += Time.unscaledDeltaTime;
+            }
+
             float t = Mathf.Clamp01(elapsed / reloadDuration);
             reloadTiltAngle = Mathf.Sin(t * Mathf.PI) * 35f;
             yield return null;
@@ -344,6 +375,7 @@ public class PlayerInventoryWeapon : MonoBehaviour
         }
 
         isReloading = false;
+        reloadRoutine = null;
         RefreshHUD();
     }
 
@@ -351,8 +383,9 @@ public class PlayerInventoryWeapon : MonoBehaviour
     {
         if (!IsWeaponEquipped || weaponTransform == null) return;
 
-        currentRecoilOffset = Vector3.Lerp(currentRecoilOffset, Vector3.zero, Time.deltaTime * recoilRecoverSpeed);
-        currentRecoilPitch = Mathf.Lerp(currentRecoilPitch, 0f, Time.deltaTime * recoilRecoverSpeed);
+        float dt = Time.unscaledDeltaTime;
+        currentRecoilOffset = Vector3.Lerp(currentRecoilOffset, Vector3.zero, dt * recoilRecoverSpeed);
+        currentRecoilPitch = Mathf.Lerp(currentRecoilPitch, 0f, dt * recoilRecoverSpeed);
 
         weaponTransform.localPosition = equippedLocalPos + currentRecoilOffset;
         weaponTransform.localRotation = Quaternion.Euler(equippedLocalEuler)
@@ -379,7 +412,7 @@ public class PlayerInventoryWeapon : MonoBehaviour
         lr.SetPosition(0, start);
         lr.SetPosition(1, end);
 
-        yield return new WaitForSeconds(tracerDuration);
+        yield return new WaitForSecondsRealtime(tracerDuration);
 
         Destroy(mat);
         Destroy(tracerObj);
@@ -387,6 +420,7 @@ public class PlayerInventoryWeapon : MonoBehaviour
 
     public void EndChapter1AndEnableSurvivalMode(int startingReserveMags = 5)
     {
+        CancelActiveReload();
         infiniteReserveMagazines = false;
         currentAmmoInMag = magazineSize;
         reserveMagazines = startingReserveMags;
@@ -500,7 +534,7 @@ public class PlayerInventoryWeapon : MonoBehaviour
         ammoTextRect.offsetMin = Vector2.zero;
         ammoTextRect.offsetMax = Vector2.zero;
 
-        // 4. Bottom-left Health Bar Panel (hidden until Chapter 1 ends)
+        // 4. Bottom-left Health Bar Panel
         healthPanel = CreateUIObject("HealthPanel", hudRoot.transform);
         RectTransform hpRect = healthPanel.GetComponent<RectTransform>();
         hpRect.anchorMin = new Vector2(0f, 0f);
@@ -558,7 +592,6 @@ public class PlayerInventoryWeapon : MonoBehaviour
         hudRoot.SetActive(shouldShowHud);
         if (!shouldShowHud) return;
 
-        // Show hotbar only while holding an item
         if (hotbarPanel != null)
         {
             hotbarPanel.SetActive(IsHoldingAnyItem);
@@ -571,10 +604,9 @@ public class PlayerInventoryWeapon : MonoBehaviour
             }
         }
 
-        // Crosshair only visible while holding the weapon
         if (crosshairText != null)
         {
-            bool showCross = showCrosshairWithWeapon && IsWeaponEquipped;
+            bool showCross = showCrosshairWithWeapon && IsWeaponEquipped && !hideCrosshairExternally;
             crosshairText.gameObject.SetActive(showCross);
             if (showCross)
             {

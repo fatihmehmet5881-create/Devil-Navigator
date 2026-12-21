@@ -653,6 +653,17 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &386020326 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 158643239240365269, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+  m_PrefabInstance: {fileID: 2094994311}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67db9e8f0e2ae9c40bc1e2b64352a6b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Slider
 --- !u!1 &520403626
 GameObject:
   m_ObjectHideFlags: 0
@@ -877,6 +888,11 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 522509449}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &554547930 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8966414756212120815, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+  m_PrefabInstance: {fileID: 2094994311}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &625992749
 GameObject:
   m_ObjectHideFlags: 0
@@ -989,6 +1005,28 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 625992749}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &649463474 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1117120660946300615, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+  m_PrefabInstance: {fileID: 2094994311}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67db9e8f0e2ae9c40bc1e2b64352a6b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Slider
+--- !u!114 &660581508 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 119636722582564306, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+  m_PrefabInstance: {fileID: 2094994311}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!1 &724662542
 GameObject:
   m_ObjectHideFlags: 0
@@ -1000,6 +1038,7 @@ GameObject:
   - component: {fileID: 724662543}
   - component: {fileID: 724662545}
   - component: {fileID: 724662544}
+  - component: {fileID: 724662546}
   m_Layer: 0
   m_Name: Part1
   m_TagString: Untagged
@@ -1043,6 +1082,9 @@ MonoBehaviour:
   playerCargoController: {fileID: 1838972865}
   playerInventoryWeapon: {fileID: 208195}
   trackGenerator: {fileID: 724662545}
+  bossController: {fileID: 0}
+  glitchDodgeDuration: 0.65
+  glitchDodgeCooldown: 1.35
   corridorJumpDuration: 1.05
   corridorJumpArcHeight: 3.2
   landingPauseBeforeRun: 0.65
@@ -1085,276 +1127,548 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c4d1f9917eef8b8498a7a2a3134c6d41, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Part1TrackGenerator
+  startAtPart2ForTesting: 0
+  startAtPart3ForTesting: 1
+  ammoBoxSpawnChancePerFork: 0.6
+  optionalCustomAmmoPrefab: {fileID: 0}
   trackBlueprint:
-  - segmentType: 1
+  - partPhase: 0
+    segmentType: 1
     difficulty: 0
     customLength: 14
     elevationDelta: 0
-  - segmentType: 9
+  - partPhase: 0
+    segmentType: 9
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 9
+  - partPhase: 0
+    segmentType: 9
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 1
+  - partPhase: 0
+    segmentType: 1
     difficulty: 0
     customLength: 12
     elevationDelta: 0
-  - segmentType: 10
+  - partPhase: 0
+    segmentType: 10
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 13
+  - partPhase: 0
+    segmentType: 13
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 10
+  - partPhase: 0
+    segmentType: 10
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 9
+  - partPhase: 0
+    segmentType: 9
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 10
+  - partPhase: 0
+    segmentType: 10
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 13
+  - partPhase: 0
+    segmentType: 13
     difficulty: 0
     customLength: 0
     elevationDelta: 0
-  - segmentType: 2
+  - partPhase: 0
+    segmentType: 2
     difficulty: 1
     customLength: 20
     elevationDelta: 5
-  - segmentType: 6
+  - partPhase: 0
+    segmentType: 6
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 11
+  - partPhase: 0
+    segmentType: 11
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 4
+  - partPhase: 0
+    segmentType: 4
     difficulty: 1
     customLength: 26
     elevationDelta: 4.2
-  - segmentType: 5
+  - partPhase: 0
+    segmentType: 5
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 13
+  - partPhase: 0
+    segmentType: 13
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 5
+  - partPhase: 0
+    segmentType: 5
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 11
+  - partPhase: 0
+    segmentType: 11
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 3
+  - partPhase: 0
+    segmentType: 3
     difficulty: 1
     customLength: 20
     elevationDelta: -5
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 6
+  - partPhase: 0
+    segmentType: 6
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 4
+  - partPhase: 0
+    segmentType: 4
     difficulty: 1
     customLength: 26
     elevationDelta: 4.5
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 13
+  - partPhase: 0
+    segmentType: 13
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 2
+  - partPhase: 0
+    segmentType: 2
     difficulty: 1
     customLength: 20
     elevationDelta: 5
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 6
+  - partPhase: 0
+    segmentType: 6
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 4
+  - partPhase: 0
+    segmentType: 4
     difficulty: 1
     customLength: 24
     elevationDelta: 4.2
-  - segmentType: 5
+  - partPhase: 0
+    segmentType: 5
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 11
+  - partPhase: 0
+    segmentType: 11
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 3
+  - partPhase: 0
+    segmentType: 3
     difficulty: 1
     customLength: 20
     elevationDelta: -5
-  - segmentType: 13
+  - partPhase: 0
+    segmentType: 13
     difficulty: 1
     customLength: 0
     elevationDelta: 0
-  - segmentType: 2
+  - partPhase: 0
+    segmentType: 2
     difficulty: 2
     customLength: 22
     elevationDelta: 7
-  - segmentType: 8
+  - partPhase: 0
+    segmentType: 8
     difficulty: 2
     customLength: 0
     elevationDelta: -7
-  - segmentType: 5
+  - partPhase: 0
+    segmentType: 5
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 2
     customLength: 0
     elevationDelta: 4.5
-  - segmentType: 8
+  - partPhase: 0
+    segmentType: 8
     difficulty: 2
     customLength: 0
     elevationDelta: -6.5
-  - segmentType: 6
+  - partPhase: 0
+    segmentType: 6
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 4
+  - partPhase: 0
+    segmentType: 4
     difficulty: 2
     customLength: 24
     elevationDelta: 4.5
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 2
     customLength: 0
     elevationDelta: 5.5
-  - segmentType: 13
+  - partPhase: 0
+    segmentType: 13
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 2
+  - partPhase: 0
+    segmentType: 2
     difficulty: 2
     customLength: 18
     elevationDelta: 5.5
-  - segmentType: 8
+  - partPhase: 0
+    segmentType: 8
     difficulty: 2
     customLength: 0
     elevationDelta: -7.5
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 6
+  - partPhase: 0
+    segmentType: 6
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 2
     customLength: 0
     elevationDelta: 5.5
-  - segmentType: 8
+  - partPhase: 0
+    segmentType: 8
     difficulty: 2
     customLength: 0
     elevationDelta: -7
-  - segmentType: 5
+  - partPhase: 0
+    segmentType: 5
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 2
     customLength: 0
     elevationDelta: 5
-  - segmentType: 13
+  - partPhase: 0
+    segmentType: 13
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 8
+  - partPhase: 0
+    segmentType: 8
     difficulty: 2
     customLength: 0
     elevationDelta: -7
-  - segmentType: 4
+  - partPhase: 0
+    segmentType: 4
     difficulty: 2
     customLength: 24
     elevationDelta: 4.8
-  - segmentType: 5
+  - partPhase: 0
+    segmentType: 5
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 2
+  - partPhase: 0
+    segmentType: 2
     difficulty: 2
     customLength: 20
     elevationDelta: 7
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 2
     customLength: 0
     elevationDelta: 4.5
-  - segmentType: 8
+  - partPhase: 0
+    segmentType: 8
     difficulty: 2
     customLength: 0
     elevationDelta: -7.5
-  - segmentType: 6
+  - partPhase: 0
+    segmentType: 6
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 7
+  - partPhase: 0
+    segmentType: 7
     difficulty: 2
     customLength: 0
     elevationDelta: 0
-  - segmentType: 12
+  - partPhase: 0
+    segmentType: 12
     difficulty: 2
     customLength: 0
     elevationDelta: 5.5
-  - segmentType: 8
+  - partPhase: 0
+    segmentType: 8
     difficulty: 2
     customLength: 0
     elevationDelta: -7.5
-  - segmentType: 13
+  - partPhase: 0
+    segmentType: 13
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 1
+    difficulty: 0
+    customLength: 14
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 9
+    difficulty: 0
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 7
+    difficulty: 0
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 10
+    difficulty: 0
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 10
+    difficulty: 0
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 7
+    difficulty: 0
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 10
+    difficulty: 0
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 13
+    difficulty: 0
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 2
+    difficulty: 1
+    customLength: 20
+    elevationDelta: 5
+  - partPhase: 1
+    segmentType: 6
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 11
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 4
+    difficulty: 1
+    customLength: 24
+    elevationDelta: 4.2
+  - partPhase: 1
+    segmentType: 11
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 5
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 7
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 12
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 13
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 5
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 12
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 3
+    difficulty: 1
+    customLength: 20
+    elevationDelta: -5
+  - partPhase: 1
+    segmentType: 7
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 6
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 12
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 13
+    difficulty: 1
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 2
+    difficulty: 2
+    customLength: 20
+    elevationDelta: 7
+  - partPhase: 1
+    segmentType: 8
+    difficulty: 2
+    customLength: 0
+    elevationDelta: -7
+  - partPhase: 1
+    segmentType: 6
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 12
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 4.5
+  - partPhase: 1
+    segmentType: 8
+    difficulty: 2
+    customLength: 0
+    elevationDelta: -6.5
+  - partPhase: 1
+    segmentType: 5
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 12
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 5.5
+  - partPhase: 1
+    segmentType: 13
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 4
+    difficulty: 2
+    customLength: 24
+    elevationDelta: 4.5
+  - partPhase: 1
+    segmentType: 12
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 5
+  - partPhase: 1
+    segmentType: 8
+    difficulty: 2
+    customLength: 0
+    elevationDelta: -7.5
+  - partPhase: 1
+    segmentType: 5
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 12
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 4.5
+  - partPhase: 1
+    segmentType: 6
+    difficulty: 2
+    customLength: 0
+    elevationDelta: 0
+  - partPhase: 1
+    segmentType: 8
+    difficulty: 2
+    customLength: 0
+    elevationDelta: -7
+  - partPhase: 1
+    segmentType: 13
     difficulty: 2
     customLength: 0
     elevationDelta: 0
@@ -1397,8 +1711,38 @@ MonoBehaviour:
   navBlueColor: {r: 0.12, g: 0.62, b: 1, a: 1}
   navGreenColor: {r: 0.12, g: 1, b: 0.42, a: 1}
   trapRedColor: {r: 1, g: 0.14, b: 0.22, a: 1}
+  breakable1HpColor: {r: 1, g: 0.9, b: 0.18, a: 1}
+  breakable3HpColor: {r: 1, g: 0.52, b: 0.1, a: 1}
+  breakable5HpColor: {r: 0.92, g: 0.18, b: 1, a: 1}
   edgeEmissionIntensity: 2.6
   navEmissionIntensity: 2.1
+--- !u!114 &724662546
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 724662542}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f8d80fde33c531448c023104e11216e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Chapter2BossController
+  maxHealth: 900
+  phase1AttackInterval: 6.5
+  phase2AttackInterval: 4.8
+  phase3AttackInterval: 3.8
+  phase1VulnerableDuration: 3
+  phase2VulnerableDuration: 1.8
+  phase3VulnerableDuration: 1.2
+  laserChargeDuration: 1.15
+  combatLocalOffset: {x: 0, y: 7.2, z: 22}
+  pathBreakLocalOffset: {x: 0, y: 4.2, z: 23.5}
+  followSmoothSpeed: 6.5
+  phase1Color: {r: 1, g: 0.36, b: 0.08, a: 1}
+  phase2Color: {r: 0.85, g: 0.05, b: 0.12, a: 1}
+  phase3Color: {r: 0.68, g: 0.14, b: 1, a: 1}
+  deathBeamColor: {r: 0.42, g: 0.04, b: 0.78, a: 1}
 --- !u!1 &775292566
 GameObject:
   m_ObjectHideFlags: 0
@@ -2386,6 +2730,112 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1193901312}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1235416754 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8702975313950535034, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+  m_PrefabInstance: {fileID: 2094994311}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67db9e8f0e2ae9c40bc1e2b64352a6b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Slider
+--- !u!114 &1273806965 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6644788438647098235, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+  m_PrefabInstance: {fileID: 2094994311}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67db9e8f0e2ae9c40bc1e2b64352a6b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Slider
+--- !u!1 &1308972284 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1316057091335756833, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+  m_PrefabInstance: {fileID: 2094994311}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &1316511769
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1316511772}
+  - component: {fileID: 1316511771}
+  - component: {fileID: 1316511770}
+  m_Layer: 0
+  m_Name: EventSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1316511770
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1316511769}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01614664b831546d2ae94a42149d80ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.UI.InputSystemUIInputModule
+  m_SendPointerHoverToParent: 1
+  m_MoveRepeatDelay: 0.5
+  m_MoveRepeatRate: 0.1
+  m_XRTrackingOrigin: {fileID: 0}
+  m_ActionsAsset: {fileID: -944628639613478452, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_PointAction: {fileID: -1654692200621890270, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_MoveAction: {fileID: -8784545083839296357, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_SubmitAction: {fileID: 392368643174621059, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_CancelAction: {fileID: 7727032971491509709, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_LeftClickAction: {fileID: 3001919216989983466, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_MiddleClickAction: {fileID: -2185481485913320682, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_RightClickAction: {fileID: -4090225696740746782, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_ScrollWheelAction: {fileID: 6240969308177333660, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_TrackedDevicePositionAction: {fileID: 6564999863303420839, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_TrackedDeviceOrientationAction: {fileID: 7970375526676320489, guid: ca9f5fa95ffab41fb9a615ab714db018, type: 3}
+  m_DeselectOnBackgroundClick: 1
+  m_PointerBehavior: 0
+  m_CursorLockBehavior: 0
+  m_ScrollDeltaPerTick: 6
+--- !u!114 &1316511771
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1316511769}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.EventSystem
+  m_FirstSelected: {fileID: 0}
+  m_sendNavigationEvents: 1
+  m_DragThreshold: 10
+--- !u!4 &1316511772
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1316511769}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1369184226
 GameObject:
   m_ObjectHideFlags: 0
@@ -2872,6 +3322,65 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1794176890}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1832374588
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1832374590}
+  - component: {fileID: 1832374589}
+  m_Layer: 0
+  m_Name: PauseMenuController
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1832374589
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1832374588}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d0bef1c337490e43a6e350b08f9603c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PauseMenuController
+  mainMenuSceneName: MainMenu
+  fadeOutDuration: 0.45
+  playerNavController: {fileID: 208196}
+  mainMixer: {fileID: 24100000, guid: 30ed7352cb5e62b4b873cdef4f1cc9a6, type: 2}
+  sfxMixerGroup: {fileID: 4147270024893681787, guid: 30ed7352cb5e62b4b873cdef4f1cc9a6, type: 2}
+  clickSound: {fileID: 8300000, guid: 051dae2639190e04089240f266db69fe, type: 3}
+  clickVolume: 0.65
+  pauseRootPanel: {fileID: 1308972284}
+  pauseMainPanel: {fileID: 1927516635}
+  settingsPanel: {fileID: 554547930}
+  masterSlider: {fileID: 649463474}
+  musicSlider: {fileID: 1235416754}
+  sfxSlider: {fileID: 1273806965}
+  sensitivitySlider: {fileID: 386020326}
+  sensitivityText: {fileID: 660581508}
+--- !u!4 &1832374590
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1832374588}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1838972865 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2966626400937299636, guid: 4f5c157c83b338d4f9b463db8410e4fc, type: 3}
@@ -3167,6 +3676,11 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &1927516635 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7336067236092762862, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+  m_PrefabInstance: {fileID: 2094994311}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1930352348 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3831056680414123599, guid: 4f5c157c83b338d4f9b463db8410e4fc, type: 3}
@@ -3290,6 +3804,135 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1936406396}
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &2094994311
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 927970685161544733, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 1832374589}
+    - target: {fileID: 927970685161544733, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: ResumeGame
+      objectReference: {fileID: 0}
+    - target: {fileID: 3999962154980967460, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 1832374589}
+    - target: {fileID: 3999962154980967460, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: OnMainMenuClicked
+      objectReference: {fileID: 0}
+    - target: {fileID: 5122295251292227440, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_Name
+      value: PauseCanvas
+      objectReference: {fileID: 0}
+    - target: {fileID: 7552461446133518178, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 1832374589}
+    - target: {fileID: 7552461446133518178, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: OnCloseSettingsClicked
+      objectReference: {fileID: 0}
+    - target: {fileID: 7633418185357292505, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 1832374589}
+    - target: {fileID: 7633418185357292505, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: OnSettingsClicked
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8533974415371131798, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6ac44586bf9f70b4c9b5b6f85657e8a6, type: 3}
 --- !u!1 &2133230956
 GameObject:
   m_ObjectHideFlags: 0
@@ -3413,3 +4056,6 @@ SceneRoots:
   - {fileID: 1076015792}
   - {fileID: 797476593}
   - {fileID: 1771103811}
+  - {fileID: 1832374590}
+  - {fileID: 2094994311}
+  - {fileID: 1316511772}

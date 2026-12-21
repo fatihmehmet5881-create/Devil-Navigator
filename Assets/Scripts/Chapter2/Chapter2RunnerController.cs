@@ -15,7 +15,7 @@ public class Chapter2RunnerController : MonoBehaviour
         CheckpointHold,
         Running,
         Respawning,
-        Part1Completed
+        RunCompleted
     }
 
     [Header("Player References")]
@@ -30,6 +30,15 @@ public class Chapter2RunnerController : MonoBehaviour
     [Header("Track Generator")]
     [SerializeField] private Part1TrackGenerator trackGenerator;
 
+    [Header("Part 3 Boss & Glitch Dodge")]
+    [SerializeField] private Chapter2BossController bossController;
+    [SerializeField] private float glitchDodgeDuration = 0.65f;
+    [SerializeField] private float glitchDodgeCooldown = 1.35f;
+
+    private float glitchDodgeTimer = 0f;
+    private float glitchCooldownTimer = 0f;
+    private int savedBossPhase = 1;
+
     [Header("Corridor Start Jump")]
     [SerializeField] private float corridorJumpDuration = 1.05f;
     [SerializeField] private float corridorJumpArcHeight = 3.2f;
@@ -41,9 +50,7 @@ public class Chapter2RunnerController : MonoBehaviour
     [SerializeField] private float hardRunSpeed = 13.8f;
 
     [Header("Automatic Proximity Slow-Mo Zone (Distance Before Split)")]
-    [Tooltip("Distance before the fork split where time automatically slows down regardless of look direction.")]
     [SerializeField] private float slowMoStartDistance = 18f;
-    [Tooltip("Distance before the fork split where time automatically returns to normal if no branch was locked.")]
     [SerializeField] private float slowMoEndDistance = 2.5f;
     [Range(0.15f, 1f)] [SerializeField] private float easySelectionTimeScale = 0.28f;
     [Range(0.15f, 1f)] [SerializeField] private float mediumSelectionTimeScale = 0.45f;
@@ -75,6 +82,7 @@ public class Chapter2RunnerController : MonoBehaviour
     [SerializeField] private float headBobFrequency = 11.5f;
 
     private RunnerState state = RunnerState.Inactive;
+    private Chapter2PartPhase activePartPhase = Chapter2PartPhase.Part1;
     private float footToPivotOffset = 1f;
     private Vector3 baseCameraLocalPos;
     private float baseCameraFov = 60f;
@@ -94,9 +102,14 @@ public class Chapter2RunnerController : MonoBehaviour
     private float coyoteTimer = 0f;
     private float jumpBufferTimer = 0f;
 
-    // Checkpoint state
+    // Checkpoint state (including weapon/ammo snapshot)
     private int currentCheckpointSegmentIndex = 0;
     private float currentCheckpointSpawnDist = 0f;
+    private Chapter2PartPhase checkpointPartPhase = Chapter2PartPhase.Part1;
+    private int checkpointAmmoInMag = 12;
+    private int checkpointReserveMags = 5;
+    private float checkpointHealth = 100f;
+    private bool checkpointSurvivalMode = true;
 
     // Slow-motion state
     private float currentTimeScale = 1f;
@@ -138,6 +151,11 @@ public class Chapter2RunnerController : MonoBehaviour
     void OnDisable()
     {
         RestoreNormalTimeScale();
+        if (playerInventoryWeapon != null)
+        {
+            playerInventoryWeapon.SetAllowCombatWithoutNavController(false);
+            playerInventoryWeapon.SetExternalCrosshairHidden(false);
+        }
     }
 
     void OnDestroy()
@@ -159,6 +177,8 @@ public class Chapter2RunnerController : MonoBehaviour
         if (playerCameraTransform == null && playerCamera != null) playerCameraTransform = playerCamera.transform;
 
         if (trackGenerator == null) trackGenerator = FindFirstObjectByType<Part1TrackGenerator>();
+
+        if (bossController == null) bossController = FindFirstObjectByType<Chapter2BossController>();
     }
 
     [System.Obsolete]
@@ -180,25 +200,166 @@ public class Chapter2RunnerController : MonoBehaviour
             playerAgent.enabled = false;
         }
 
-        if (playerInventoryWeapon != null && playerInventoryWeapon.IsWeaponEquipped)
-        {
-            playerInventoryWeapon.SetWeaponEquipped(false);
-        }
-
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
         Vector3 landingSurfacePos = trackGenerator.InitializeTrackFromLandingPlatform(landingPlatform);
+        activePartPhase = trackGenerator.InitialPartPhase;
         currentSegmentIndex = 0;
         distanceAlongSegment = 0f;
         lastPathForward = Vector3.forward;
 
         currentCheckpointSegmentIndex = 0;
         currentCheckpointSpawnDist = 0f;
+        checkpointPartPhase = activePartPhase;
+
+        ApplyPartWeaponState(activePartPhase);
+        if (bossController != null)
+        {
+            bossController.Initialize(playerTransform, () => lastPathForward, () => glitchDodgeTimer > 0f);
+            bossController.OnPhaseChanged += HandleBossPhaseChanged;
+            bossController.OnPlayerHitByLaser += HandlePlayerHitByBossLaser;
+            bossController.OnBossDefeatedAndFloorCollapse += HandleBossDefeatedCollapse;
+
+            if (activePartPhase == Chapter2PartPhase.Part3)
+            {
+                savedBossPhase = 1;
+                bossController.StartBossIntro(1);
+            }
+        }
+        SnapshotCheckpointWeaponState();
 
         SetRunnerHudVisible(true);
-        UpdateTierHUD(Part1Difficulty.Easy);
+        UpdateTierHUD(activePartPhase, Part1Difficulty.Easy);
         StartCoroutine(CorridorJumpRoutine(landingSurfacePos));
+    }
+
+    [System.Obsolete]
+    public void ResumeFromSavedCheckpoint(Transform landingPlatform, int savedCheckpointNumber)
+    {
+        if (state != RunnerState.Inactive) return;
+
+        ResolveReferences();
+        if (playerTransform == null || trackGenerator == null || landingPlatform == null) return;
+
+        if (playerCameraTransform != null && baseCameraLocalPos == Vector3.zero)
+        {
+            baseCameraLocalPos = playerCameraTransform.localPosition;
+        }
+        if (playerCamera != null)
+        {
+            baseCameraFov = playerCamera.fieldOfView;
+        }
+        if (hudRoot == null)
+        {
+            BuildRunnerHUD();
+        }
+
+        CacheFootToPivotOffset();
+
+        if (playerNavController != null) playerNavController.enabled = false;
+        if (playerCargoController != null) playerCargoController.SetInputLocked(true);
+        if (playerAgent != null)
+        {
+            if (playerAgent.isOnNavMesh) playerAgent.ResetPath();
+            playerAgent.enabled = false;
+        }
+
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+
+        trackGenerator.InitializeTrackFromLandingPlatform(landingPlatform);
+
+        // Find the saved checkpoint segment
+        GeneratedTrackSegment targetCp = null;
+        for (int i = 0; i < trackGenerator.ActiveSegments.Count; i++)
+        {
+            GeneratedTrackSegment seg = trackGenerator.ActiveSegments[i];
+            if (seg.type == Part1SegmentType.Checkpoint)
+            {
+                if (seg.checkpointNumber <= savedCheckpointNumber)
+                {
+                    seg.checkpointReached = true;
+                }
+                if (seg.checkpointNumber == savedCheckpointNumber)
+                {
+                    targetCp = seg;
+                    break;
+                }
+            }
+        }
+
+        if (targetCp == null)
+        {
+            Debug.LogWarning($"[Chapter2RunnerController] Saved checkpoint #{savedCheckpointNumber} not found in active track.");
+            return;
+        }
+
+        trackGenerator.CleanupBehindSegment(targetCp.index);
+
+        currentSegmentIndex = targetCp.index;
+        distanceAlongSegment = targetCp.checkpointSpawnDist;
+        currentCheckpointSegmentIndex = targetCp.index;
+        currentCheckpointSpawnDist = targetCp.checkpointSpawnDist;
+
+        activePartPhase = targetCp.nextPartLabel;
+        checkpointPartPhase = targetCp.nextPartLabel;
+
+        ApplyPartWeaponState(activePartPhase);
+        SnapshotCheckpointWeaponState();
+
+        targetCp.EvaluatePath(distanceAlongSegment, out Vector3 spawnPos, out Vector3 spawnFwd, out _, out float spawnY);
+        playerTransform.position = new Vector3(spawnPos.x, spawnY + footToPivotOffset, spawnPos.z);
+        currentFootY = spawnY;
+        lastPathForward = spawnFwd;
+        verticalVelocity = 0f;
+        isGrounded = true;
+        coyoteTimer = easyCoyoteTime;
+        jumpBufferTimer = 0f;
+
+        Quaternion lookRot = Quaternion.LookRotation(spawnFwd, Vector3.up);
+        cameraYaw = lookRot.eulerAngles.y;
+        cameraPitch = 0f;
+        playerTransform.rotation = lookRot;
+        if (playerCameraTransform != null) playerCameraTransform.localRotation = Quaternion.identity;
+
+        SetRunnerHudVisible(true);
+        UpdateTierHUD(activePartPhase, targetCp.nextTierLabel);
+
+        StartCoroutine(ResumeFromCheckpointRoutine(targetCp));
+    }
+
+    private IEnumerator ResumeFromCheckpointRoutine(GeneratedTrackSegment cpSeg)
+    {
+        state = RunnerState.CheckpointHold;
+
+        string partText = cpSeg.nextPartLabel == Chapter2PartPhase.Part2 ? "PART 2" : "PART 1";
+        string tierText = cpSeg.nextTierLabel.ToString().ToUpperInvariant();
+        ShowStatusBanner($"{partText} — {tierText} MODE", GetTierColor(cpSeg.nextTierLabel), 2.0f);
+
+        yield return new WaitForSeconds(0.85f);
+
+        state = RunnerState.Running;
+    }
+
+    private void ApplyPartWeaponState(Chapter2PartPhase phase)
+    {
+        if (playerInventoryWeapon == null) return;
+
+        bool combatEnabled = (phase == Chapter2PartPhase.Part2 || phase == Chapter2PartPhase.Part3);
+        playerInventoryWeapon.SetAllowCombatWithoutNavController(combatEnabled);
+        playerInventoryWeapon.SetExternalCrosshairHidden(true);
+        playerInventoryWeapon.SetWeaponEquipped(combatEnabled);
+    }
+
+    private void SnapshotCheckpointWeaponState()
+    {
+        if (playerInventoryWeapon == null) return;
+
+        checkpointAmmoInMag = playerInventoryWeapon.CurrentAmmoInMag;
+        checkpointReserveMags = playerInventoryWeapon.ReserveMagazines;
+        checkpointHealth = playerInventoryWeapon.CurrentHealth;
+        checkpointSurvivalMode = playerInventoryWeapon.IsSurvivalMode;
     }
 
     private void CacheFootToPivotOffset()
@@ -263,8 +424,13 @@ public class Chapter2RunnerController : MonoBehaviour
         SFXManager.Instance?.PlayCubeDrop();
         TriggerCameraShake(0.22f, 0.14f);
 
+        SnapshotCheckpointWeaponState();
         GameSaveManager.SaveProgress(SceneManager.GetActiveScene().name, 0, playerInventoryWeapon);
-        ShowStatusBanner("PART 1 — EASY", new Color(0.18f, 0.92f, 1f), 1.8f);
+
+        string startBanner = activePartPhase == Chapter2PartPhase.Part2
+            ? "PART 2 — WEAPON ONLINE"
+            : "PART 1 — EASY";
+        ShowStatusBanner(startBanner, new Color(0.18f, 0.92f, 1f), 1.8f);
 
         state = RunnerState.CheckpointHold;
         yield return new WaitForSeconds(landingPauseBeforeRun);
@@ -284,6 +450,12 @@ public class Chapter2RunnerController : MonoBehaviour
             isSlowMoRequested = false;
 
             HandleJumpInputBuffer();
+            HandleGlitchDodgeInput();
+            if (activePartPhase == Chapter2PartPhase.Part3)
+            {
+                trackGenerator.EnsurePart3InfiniteBuffer(currentSegmentIndex, bossController != null ? bossController.CurrentPhase : 1);
+                trackGenerator.CleanupBehindSegment(currentSegmentIndex);
+            }
             UpdateTrackMovement();
             UpdateForkSelectionAndTraps();
             UpdateJumpHintUI();
@@ -353,12 +525,18 @@ public class Chapter2RunnerController : MonoBehaviour
 
             if (seg == null)
             {
-                state = RunnerState.Part1Completed;
-                ShowStatusBanner("PART 1 COMPLETE", new Color(0.2f, 1f, 0.58f), 3.5f);
+                state = RunnerState.RunCompleted;
+                ShowStatusBanner("PART 2 COMPLETE", new Color(0.2f, 1f, 0.58f), 3.5f);
                 return;
             }
 
-            UpdateTierHUD(seg.difficulty);
+            if (seg.partPhase != activePartPhase)
+            {
+                activePartPhase = seg.partPhase;
+                ApplyPartWeaponState(activePartPhase);
+            }
+
+            UpdateTierHUD(seg.partPhase, seg.difficulty);
         }
 
         seg.EvaluatePath(distanceAlongSegment, out Vector3 pathPos, out Vector3 pathForward, out bool hasGround, out float groundY);
@@ -403,7 +581,7 @@ public class Chapter2RunnerController : MonoBehaviour
             verticalVelocity -= gravity * dt;
             currentFootY += verticalVelocity * dt;
 
-            if (verticalVelocity <= 0f && hasGround && prevFootY >= groundY - 0.65f && currentFootY <= groundY)
+            if (hasGround && currentFootY <= groundY && prevFootY >= groundY - 0.9f)
             {
                 currentFootY = groundY;
                 verticalVelocity = 0f;
@@ -455,17 +633,31 @@ public class Chapter2RunnerController : MonoBehaviour
             }
         }
 
-        if (fork.lockedBranch != null && !fork.lockedBranch.IsSafe && distInSeg >= fork.approachEndDist)
+        if (fork.lockedBranch != null)
         {
-            if (!fork.lockedBranch.IsTrapDropStarted)
+            // Obstacle check (unbreakable OR not-yet-destroyed breakable cube)
+            if (fork.lockedBranch.IsCurrentlyBlocked && distInSeg >= fork.approachEndDist)
             {
-                fork.lockedBranch.TriggerTrapDrop(true);
+                if (!fork.lockedBranch.IsTrapDropStarted)
+                {
+                    fork.lockedBranch.TriggerTrapDrop(true);
+                }
+
+                if (distInSeg >= fork.lockedBranch.TrapDistAlongSegment - 1.6f)
+                {
+                    StartCoroutine(DeathAndRespawnRoutine("PATH OBSTRUCTED — TERMINATED"));
+                    return;
+                }
             }
 
-            if (distInSeg >= fork.lockedBranch.TrapDistAlongSegment - 1.6f)
+            // Collectible Ammo Pickup check on the active lane
+            RunnerAmmoPickup ammo = fork.lockedBranch.AmmoPickup;
+            if (ammo != null && !ammo.IsCollected && Mathf.Abs(distInSeg - fork.lockedBranch.AmmoDistAlongSegment) <= 1.8f)
             {
-                StartCoroutine(DeathAndRespawnRoutine("PATH OBSTRUCTED — TERMINATED"));
-                return;
+                if (ammo.TryCollect(playerInventoryWeapon))
+                {
+                    ShowStatusBanner("+1 MAGAZINE", new Color(0.18f, 1f, 0.55f), 1.2f);
+                }
             }
         }
 
@@ -516,32 +708,32 @@ public class Chapter2RunnerController : MonoBehaviour
             return;
         }
 
-        // Staggered trap cube drops across wrong lanes
-        int totalWrong = targetFork.scheduledWrongOrder.Count;
-        while (targetFork.nextScheduledDropIndex < totalWrong)
+        // Staggered obstacle cube drops
+        int totalDrops = targetFork.scheduledDropOrder.Count;
+        while (targetFork.nextScheduledDropIndex < totalDrops)
         {
-            bool isLastWrong = (targetFork.nextScheduledDropIndex == totalWrong - 1);
+            bool isLastDrop = (targetFork.nextScheduledDropIndex == totalDrops - 1);
             float triggerDist;
 
-            if (totalWrong == 1 || isLastWrong)
+            if (totalDrops == 1 || isLastDrop)
             {
                 triggerDist = lastTrapDropDistance;
             }
             else
             {
-                float t = (float)targetFork.nextScheduledDropIndex / Mathf.Max(1, totalWrong - 1);
+                float t = (float)targetFork.nextScheduledDropIndex / Mathf.Max(1, totalDrops - 1);
                 triggerDist = Mathf.Lerp(firstTrapDropDistance, lastTrapDropDistance + 5.5f, t);
             }
 
             if (distToSplit <= triggerDist)
             {
-                int branchIdx = targetFork.scheduledWrongOrder[targetFork.nextScheduledDropIndex];
+                int branchIdx = targetFork.scheduledDropOrder[targetFork.nextScheduledDropIndex];
                 targetFork.nextScheduledDropIndex++;
 
-                RunnerPathBranch wrongBranch = targetFork.branches[branchIdx];
-                if (!wrongBranch.IsTrapDropStarted)
+                RunnerPathBranch dropBranch = targetFork.branches[branchIdx];
+                if (!dropBranch.IsTrapDropStarted)
                 {
-                    wrongBranch.TriggerTrapDrop(true);
+                    dropBranch.TriggerTrapDrop(true);
                     TriggerCameraShake(0.14f, 0.08f);
                 }
             }
@@ -557,7 +749,7 @@ public class Chapter2RunnerController : MonoBehaviour
             return;
         }
 
-        // Automatic proximity slow-mo zone: activates when approaching the split and ends before reaching the hub
+        // Automatic proximity slow-mo zone
         float startDist = Mathf.Max(slowMoStartDistance, slowMoEndDistance + 1f);
         if (distToSplit <= startDist && distToSplit > slowMoEndDistance)
         {
@@ -584,7 +776,7 @@ public class Chapter2RunnerController : MonoBehaviour
             {
                 targetFork.lockedBranch = hoveredBranch;
                 hoveredBranch.LockAsSelected();
-                isSlowMoRequested = false; // Immediately restore normal speed once decision is locked
+                isSlowMoRequested = false;
                 SFXManager.Instance?.PlayCheckpointComplete();
                 HideSelectionUI();
             }
@@ -641,25 +833,51 @@ public class Chapter2RunnerController : MonoBehaviour
         seg.checkpointReached = true;
         currentCheckpointSegmentIndex = seg.index;
         currentCheckpointSpawnDist = seg.checkpointSpawnDist;
+        checkpointPartPhase = seg.nextPartLabel;
+
+        // Snapshot ammo/health at the exact moment of hitting this checkpoint
+        SnapshotCheckpointWeaponState();
 
         SFXManager.Instance?.PlayCheckpointComplete();
         GameSaveManager.SaveProgress(SceneManager.GetActiveScene().name, seg.checkpointNumber, playerInventoryWeapon);
         trackGenerator.CleanupBehindSegment(seg.index);
 
-        if (seg.isFinalPart1Platform)
+        if (seg.isFinalRunPlatform)
         {
-            state = RunnerState.Part1Completed;
-            ShowStatusBanner("PART 1 COMPLETE", new Color(0.2f, 1f, 0.58f), 3.5f);
+            state = RunnerState.RunCompleted;
+            ShowStatusBanner("PART 2 COMPLETE", new Color(0.2f, 1f, 0.58f), 3.5f);
+            return;
+        }
+
+        if (seg.nextPartLabel != activePartPhase)
+        {
+            activePartPhase = seg.nextPartLabel;
+            ApplyPartWeaponState(activePartPhase);
+            UpdateTierHUD(activePartPhase, seg.nextTierLabel);
+
+            if (activePartPhase == Chapter2PartPhase.Part3)
+            {
+                savedBossPhase = 1;
+                if (bossController != null)
+                {
+                    bossController.StartBossIntro(1);
+                }
+                ShowStatusBanner("PART 3 — COMPANION PURSUIT!", new Color(0.85f, 0.25f, 1f), 2.5f);
+            }
+            else
+            {
+                ShowStatusBanner("PART 2 — WEAPON EQUIPPED!", new Color(1f, 0.85f, 0.2f), 2.4f);
+            }
         }
         else if (seg.nextTierLabel != seg.difficulty)
         {
-            UpdateTierHUD(seg.nextTierLabel);
+            UpdateTierHUD(activePartPhase, seg.nextTierLabel);
             string tierMsg = $"CHECKPOINT {seg.checkpointNumber} — {seg.nextTierLabel.ToString().ToUpperInvariant()} MODE";
             ShowStatusBanner(tierMsg, GetTierColor(seg.nextTierLabel), 2.2f);
         }
         else
         {
-            UpdateTierHUD(seg.difficulty);
+            UpdateTierHUD(activePartPhase, seg.difficulty);
             ShowStatusBanner($"CHECKPOINT {seg.checkpointNumber} SAVED", new Color(0.18f, 1f, 0.55f), 1.8f);
         }
     }
@@ -688,7 +906,22 @@ public class Chapter2RunnerController : MonoBehaviour
             yield return null;
         }
 
+        // Revert ammo/magazines/health back to the exact checkpoint snapshot
+        if (playerInventoryWeapon != null)
+        {
+            playerInventoryWeapon.RestoreSavedState(
+                checkpointAmmoInMag,
+                checkpointReserveMags,
+                checkpointHealth,
+                checkpointSurvivalMode
+            );
+        }
+
+        activePartPhase = checkpointPartPhase;
+        ApplyPartWeaponState(activePartPhase);
+
         trackGenerator.RebuildFromCheckpoint(currentCheckpointSegmentIndex);
+        if (activePartPhase == Chapter2PartPhase.Part3 && bossController != null) bossController.ResetToPhaseCheckpoint(savedBossPhase);
 
         currentSegmentIndex = currentCheckpointSegmentIndex;
         distanceAlongSegment = currentCheckpointSpawnDist;
@@ -708,7 +941,7 @@ public class Chapter2RunnerController : MonoBehaviour
             if (playerCameraTransform != null) playerCameraTransform.localRotation = Quaternion.identity;
 
             Part1Difficulty tierToShow = cpSeg.type == Part1SegmentType.Checkpoint ? cpSeg.nextTierLabel : cpSeg.difficulty;
-            UpdateTierHUD(tierToShow);
+            UpdateTierHUD(activePartPhase, tierToShow);
         }
 
         verticalVelocity = 0f;
@@ -864,10 +1097,11 @@ public class Chapter2RunnerController : MonoBehaviour
         }
     }
 
-    private void UpdateTierHUD(Part1Difficulty diff)
+    private void UpdateTierHUD(Chapter2PartPhase phase, Part1Difficulty diff)
     {
         if (tierIndicatorText == null) return;
-        tierIndicatorText.text = $"PART 1  |  {diff.ToString().ToUpperInvariant()}";
+        string partLabel = phase == Chapter2PartPhase.Part2 ? "PART 2" : "PART 1";
+        tierIndicatorText.text = $"{partLabel}  |  {diff.ToString().ToUpperInvariant()}";
         tierIndicatorText.color = GetTierColor(diff);
     }
 
@@ -955,7 +1189,6 @@ public class Chapter2RunnerController : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        // 0. Subtle Cyan Slow-Mo Tint Overlay
         GameObject tintObj = new GameObject("SlowMoTint", typeof(RectTransform));
         tintObj.transform.SetParent(hudRoot.transform, false);
         RectTransform tRect = tintObj.GetComponent<RectTransform>();
@@ -970,7 +1203,6 @@ public class Chapter2RunnerController : MonoBehaviour
         slowMoTintGroup.alpha = 0f;
         slowMoTintGroup.blocksRaycasts = false;
 
-        // 1. Top-Left Difficulty Tier Indicator
         tierIndicatorText = CreateTMP("TierIndicator", hudRoot.transform, "PART 1  |  EASY", 24f, TextAlignmentOptions.TopLeft);
         RectTransform tierRect = tierIndicatorText.rectTransform;
         tierRect.anchorMin = new Vector2(0f, 1f);
@@ -980,7 +1212,6 @@ public class Chapter2RunnerController : MonoBehaviour
         tierRect.sizeDelta = new Vector2(420f, 44f);
         tierIndicatorText.fontStyle = FontStyles.Bold;
 
-        // 2. Center Crosshair
         crosshairText = CreateTMP("RunnerCrosshair", hudRoot.transform, "+", 38f, TextAlignmentOptions.Center);
         RectTransform cRect = crosshairText.rectTransform;
         cRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -990,7 +1221,6 @@ public class Chapter2RunnerController : MonoBehaviour
         cRect.sizeDelta = new Vector2(80f, 80f);
         crosshairText.color = Color.white;
 
-        // 3. Selection Fill Bar under Crosshair
         selectionBarRoot = new GameObject("SelectionBar", typeof(RectTransform));
         selectionBarRoot.transform.SetParent(hudRoot.transform, false);
         RectTransform barRect = selectionBarRoot.GetComponent<RectTransform>();
@@ -1017,7 +1247,6 @@ public class Chapter2RunnerController : MonoBehaviour
         selectionBarFill.fillAmount = 0f;
         selectionBarRoot.SetActive(false);
 
-        // 4. Jump Hint
         jumpHintText = CreateTMP("JumpHint", hudRoot.transform, "[SPACE] JUMP", 34f, TextAlignmentOptions.Center);
         RectTransform jRect = jumpHintText.rectTransform;
         jRect.anchorMin = new Vector2(0.5f, 0.24f);
@@ -1029,7 +1258,6 @@ public class Chapter2RunnerController : MonoBehaviour
         jumpHintText.fontStyle = FontStyles.Bold;
         jumpHintText.gameObject.SetActive(false);
 
-        // 5. Status Banner
         statusBannerText = CreateTMP("StatusBanner", hudRoot.transform, "", 38f, TextAlignmentOptions.Center);
         RectTransform sRect = statusBannerText.rectTransform;
         sRect.anchorMin = new Vector2(0.5f, 0.78f);
@@ -1040,7 +1268,6 @@ public class Chapter2RunnerController : MonoBehaviour
         statusBannerText.fontStyle = FontStyles.Bold;
         statusBannerText.gameObject.SetActive(false);
 
-        // 6. Red Damage / Respawn Flash
         GameObject flashObj = new GameObject("DamageFlash", typeof(RectTransform));
         flashObj.transform.SetParent(hudRoot.transform, false);
         RectTransform fRect = flashObj.GetComponent<RectTransform>();
@@ -1068,5 +1295,59 @@ public class Chapter2RunnerController : MonoBehaviour
         tmp.alignment = align;
         tmp.raycastTarget = false;
         return tmp;
+    }
+
+    private void HandleGlitchDodgeInput()
+    {
+        if (glitchDodgeTimer > 0f) glitchDodgeTimer -= Time.unscaledDeltaTime;
+        if (glitchCooldownTimer > 0f) glitchCooldownTimer -= Time.unscaledDeltaTime;
+
+        if (activePartPhase != Chapter2PartPhase.Part3) return;
+        if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame && glitchCooldownTimer <= 0f)
+        {
+            glitchDodgeTimer = glitchDodgeDuration;
+            glitchCooldownTimer = glitchDodgeCooldown;
+            SFXManager.Instance?.PlayRangeStep();
+            TriggerCameraShake(0.18f, 0.12f);
+            ShowStatusBanner("GLITCH DODGE!", new Color(0.2f, 0.95f, 1f), 0.55f);
+        }
+    }
+
+    private void HandleBossPhaseChanged(int newPhase)
+    {
+        savedBossPhase = newPhase;
+        SnapshotCheckpointWeaponState();
+        SFXManager.Instance?.PlayCheckpointComplete();
+        ShowStatusBanner($"BOSS PHASE {newPhase} — CHECKPOINT SAVED", new Color(0.8f, 0.35f, 1f), 2.2f);
+    }
+
+    private void HandlePlayerHitByBossLaser()
+    {
+        if (state == RunnerState.Running)
+        {
+            StartCoroutine(DeathAndRespawnRoutine("VAPORIZED BY COMPANION — RESETTING"));
+        }
+    }
+
+    private void HandleBossDefeatedCollapse()
+    {
+        state = RunnerState.RunCompleted;
+        ShowStatusBanner("COMPANION DESTROYED — FALLING INTO LABYRINTH...", new Color(0.65f, 0.25f, 1f), 4.0f);
+        StartCoroutine(FinalCollapseDropRoutine());
+    }
+
+    private IEnumerator FinalCollapseDropRoutine()
+    {
+        TriggerCameraShake(1.2f, 0.35f);
+        float fallSpeed = 0f;
+        float elapsed = 0f;
+        while (elapsed < 3.0f)
+        {
+            elapsed += Time.deltaTime;
+            fallSpeed += 22f * Time.deltaTime;
+            playerTransform.position += Vector3.down * (fallSpeed * Time.deltaTime);
+            yield return null;
+        }
+        // Ready for Chapter 3 scene load once Chapter3 scene is created!
     }
 }

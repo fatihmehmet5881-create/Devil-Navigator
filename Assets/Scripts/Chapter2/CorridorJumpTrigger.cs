@@ -27,6 +27,16 @@ public class CorridorJumpTrigger : MonoBehaviour
     private RectTransform promptRect;
     private TMP_Text promptLabel;
 
+    public Transform LandingPlatform => landingPlatform;
+
+    public void DisableTrigger()
+    {
+        hasJumped = true;
+        playerInside = false;
+        SetPromptVisible(false);
+        gameObject.SetActive(false);
+    }
+
     void Awake()
     {
         BoxCollider col = GetComponent<BoxCollider>();
