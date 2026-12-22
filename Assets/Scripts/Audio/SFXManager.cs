@@ -38,6 +38,16 @@ public class SFXManager : MonoBehaviour
     [SerializeField] private AudioClip bloodSplashClip;
     [SerializeField] private AudioClip innocentFailClip;
 
+    [Header("Chapter 2 SFX")]
+    [SerializeField] private AudioClip bossLaserChargeClip;
+    [SerializeField] private AudioClip bossLaserFireClip;
+    [SerializeField] private AudioClip bossTrackBreakClip;
+    [SerializeField] private AudioClip glitchDodgeClip;
+    [SerializeField] private AudioClip bossShieldDeflectClip;
+    [SerializeField] private AudioClip bossOverloadDeathClip;
+    [SerializeField] private AudioClip obstacleShatterClip;
+    [SerializeField] private AudioClip ammoPickupClip;
+
     [Header("Volumes")]
     [Range(0f, 1f)] [SerializeField] private float typeBeepVolume = 0.45f;
     [Range(0f, 1f)] [SerializeField] private float buttonPressVolume = 0.75f;
@@ -58,6 +68,14 @@ public class SFXManager : MonoBehaviour
     [Range(0f, 1f)] [SerializeField] private float gunShotVolume = 0.85f;
     [Range(0f, 1f)] [SerializeField] private float bloodSplashVolume = 0.8f;
     [Range(0f, 1f)] [SerializeField] private float innocentFailVolume = 0.9f;
+    [Range(0f, 1f)] [SerializeField] private float bossLaserChargeVolume = 0.8f;
+    [Range(0f, 1f)] [SerializeField] private float bossLaserFireVolume = 0.9f;
+    [Range(0f, 1f)] [SerializeField] private float bossTrackBreakVolume = 0.95f;
+    [Range(0f, 1f)] [SerializeField] private float glitchDodgeVolume = 0.8f;
+    [Range(0f, 1f)] [SerializeField] private float bossShieldDeflectVolume = 0.85f;
+    [Range(0f, 1f)] [SerializeField] private float bossOverloadDeathVolume = 1f;
+    [Range(0f, 1f)] [SerializeField] private float obstacleShatterVolume = 0.85f;
+    [Range(0f, 1f)] [SerializeField] private float ammoPickupVolume = 0.8f;
 
     [Header("Typewriter Beep Settings")]
     [Tooltip("Keep OFF for a single short beep, turn ON for a continuous multi-second typing audio loop.")]
@@ -231,6 +249,15 @@ public class SFXManager : MonoBehaviour
     {
         PlayOneShot(innocentFailClip, innocentFailVolume, 0f);
     }
+
+    public void PlayBossLaserCharge() => PlayOneShot(bossLaserChargeClip, bossLaserChargeVolume, 0.04f);
+    public void PlayBossLaserFire() => PlayOneShot(bossLaserFireClip, bossLaserFireVolume, 0.04f);
+    public void PlayBossTrackBreak() => PlayOneShot(bossTrackBreakClip, bossTrackBreakVolume, 0.05f);
+    public void PlayGlitchDodge() => PlayOneShot(glitchDodgeClip, glitchDodgeVolume, 0.05f);
+    public void PlayBossShieldDeflect() => PlayOneShot(bossShieldDeflectClip, bossShieldDeflectVolume, 0.05f);
+    public void PlayBossOverloadDeath() => PlayOneShot(bossOverloadDeathClip, bossOverloadDeathVolume, 0f);
+    public void PlayObstacleShatter() => PlayOneShot(obstacleShatterClip, obstacleShatterVolume, 0.06f);
+    public void PlayAmmoPickup() => PlayOneShot(ammoPickupClip, ammoPickupVolume, 0.04f);
 
     public void PlayOneShot(AudioClip clip, float volume = 1f, float pitchJitter = 0f)
     {

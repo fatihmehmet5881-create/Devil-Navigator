@@ -153,6 +153,30 @@ public class RunnerPathBranch : MonoBehaviour
         }
     }
 
+    public void DestroyBranchByBossLaser()
+    {
+        if (IsCrushed) return;
+
+        IsCrushed = true;
+        IsTrapDropStarted = true;
+        SelectionProgress = 0f;
+
+        if (trapCube != null) trapCube.SetActive(false);
+        if (ammoPickupComponent != null) ammoPickupComponent.gameObject.SetActive(false);
+
+        Renderer[] rends = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < rends.Length; i++)
+        {
+            rends[i].enabled = false;
+        }
+
+        Collider[] cols = GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < cols.Length; i++)
+        {
+            cols[i].enabled = false;
+        }
+    }
+
     private IEnumerator DropTrapCubeRoutine(bool playSound)
     {
         Vector3 startPos = trapTargetWorldPos + Vector3.up * trapDropHeight;

@@ -2750,7 +2750,7 @@ MonoBehaviour:
   sfxSlider: {fileID: 6805737820294532612}
   sensitivitySlider: {fileID: 127872517406606697}
   sensitivityText: {fileID: 6830184664243070166}
-  clickSound: {fileID: 8300000, guid: 051dae2639190e04089240f266db69fe, type: 3}
+  clickSound: {fileID: 8300000, guid: ef3fae518fd06cd4392b7ce511762c3a, type: 3}
   clickVolume: 0.65
 --- !u!224 &94749525836243860
 RectTransform:

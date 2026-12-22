@@ -211,7 +211,7 @@ public class RunnerDestructibleObstacle : MonoBehaviour, IShootableTarget
         }
         if (visualRoot != null) visualRoot.SetActive(false);
 
-        SFXManager.Instance?.PlayCubeDrop();
+        SFXManager.Instance?.PlayObstacleShatter();
         StartCoroutine(ShatterBurstRoutine(hitPoint, hitNormal));
 
         OnDestroyed?.Invoke(this);

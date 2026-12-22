@@ -52,7 +52,8 @@ public class CompanionDialogueManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
-            Debug.LogWarning("Multiple CompanionDialogueManager instances detected!");
+            Destroy(this);
+            return;
         }
         Instance = this;
 
@@ -80,6 +81,14 @@ public class CompanionDialogueManager : MonoBehaviour
         if (SFXManager.Instance != null)
         {
             SFXManager.Instance.SetTypingLoopActive(false);
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
         }
     }
 
@@ -140,6 +149,104 @@ public class CompanionDialogueManager : MonoBehaviour
 
         activeDialogueRoutine = StartCoroutine(DialogueSequenceRoutine(lines, onComplete));
         return true;
+    }
+
+    public bool StartAutoDialogue(string dialogueId, float autoAdvanceDelay = 2.2f, bool forceInterrupt = false, Action onComplete = null)
+    {
+        if (string.IsNullOrWhiteSpace(dialogueId)) return false;
+
+        if (isDialogueActive)
+        {
+            if (!forceInterrupt) return false;
+            StopActiveDialogue();
+        }
+
+        if (!dialogueTable.TryGetValue(dialogueId.Trim(), out List<string> lines) || lines.Count == 0)
+        {
+            Debug.LogWarning($"CompanionDialogueManager: '{dialogueId}' not found or empty!");
+            return false;
+        }
+
+        activeDialogueRoutine = StartCoroutine(AutoDialogueSequenceRoutine(lines, autoAdvanceDelay, onComplete));
+        return true;
+    }
+
+    public void StopActiveDialogue()
+    {
+        if (activeDialogueRoutine != null)
+        {
+            StopCoroutine(activeDialogueRoutine);
+            activeDialogueRoutine = null;
+        }
+
+        SFXManager.Instance?.SetTypingLoopActive(false);
+        if (subtitleRoot != null) subtitleRoot.SetActive(false);
+        isDialogueActive = false;
+    }
+
+    private IEnumerator AutoDialogueSequenceRoutine(IReadOnlyList<string> lines, float autoAdvanceDelay, Action onComplete)
+    {
+        isDialogueActive = true;
+
+        if (subtitleRoot != null) subtitleRoot.SetActive(true);
+        if (speakerText != null) speakerText.text = speakerName;
+        if (hintText != null) hintText.gameObject.SetActive(false);
+
+        for (int i = 0; i < lines.Count; i++)
+        {
+            string fullLine = lines[i];
+            if (bodyText != null)
+            {
+                bodyText.text = fullLine;
+                bodyText.maxVisibleCharacters = 0;
+            }
+
+            int totalChars = fullLine.Length;
+            float visibleCount = 0f;
+            int lastRevealedCount = 0;
+
+            SFXManager.Instance?.SetTypingLoopActive(true);
+
+            while (visibleCount < totalChars)
+            {
+                if (Time.timeScale > 0f && !PauseMenuController.IsPaused)
+                {
+                    visibleCount += charactersPerSecond * Time.unscaledDeltaTime;
+                    int currentRevealed = Mathf.Clamp(Mathf.FloorToInt(visibleCount), 0, totalChars);
+
+                    if (currentRevealed > lastRevealedCount)
+                    {
+                        char latestChar = fullLine[currentRevealed - 1];
+                        if (!char.IsWhiteSpace(latestChar))
+                        {
+                            SFXManager.Instance?.PlayTypeBeep();
+                        }
+                        lastRevealedCount = currentRevealed;
+                    }
+
+                    if (bodyText != null) bodyText.maxVisibleCharacters = currentRevealed;
+                }
+                yield return null;
+            }
+
+            SFXManager.Instance?.SetTypingLoopActive(false);
+            if (bodyText != null) bodyText.maxVisibleCharacters = totalChars;
+
+            float waitElapsed = 0f;
+            while (waitElapsed < autoAdvanceDelay)
+            {
+                if (Time.timeScale > 0f && !PauseMenuController.IsPaused)
+                {
+                    waitElapsed += Time.unscaledDeltaTime;
+                }
+                yield return null;
+            }
+        }
+
+        if (subtitleRoot != null) subtitleRoot.SetActive(false);
+        isDialogueActive = false;
+        activeDialogueRoutine = null;
+        onComplete?.Invoke();
     }
 
     private IEnumerator DialogueSequenceRoutine(IReadOnlyList<string> lines, Action onComplete)

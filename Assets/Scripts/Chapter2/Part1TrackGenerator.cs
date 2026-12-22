@@ -87,6 +87,12 @@ public class GeneratedTrackSegment
     public RunnerPathBranch fallbackWrongBranch;
     public bool passedMerge;
 
+    public bool isBossBreakableRoad;
+    public bool bossBreakTriggered;
+    public GameObject breakableRoadSectionObj;
+    public Vector3 bossBreakTargetWorldPos;
+    public bool bossForkBreakTriggered;
+
     public int checkpointNumber;
     public float checkpointSpawnDist;
     public bool checkpointReached;
@@ -139,7 +145,7 @@ public class GeneratedTrackSegment
             case Part1SegmentType.JumpGap:
             case Part1SegmentType.DropJump:
             {
-                if (d > gapStartDist && d < gapEndDist)
+                if (d > gapStartDist && d < gapEndDist && (!isBossBreakableRoad || bossBreakTriggered))
                 {
                     hasGround = false;
                     float gapT = Mathf.InverseLerp(gapStartDist, gapEndDist, d);
@@ -581,8 +587,24 @@ public class Part1TrackGenerator : MonoBehaviour
     }
 
     private int part3InfiniteCycle = 0;
+    private int part3BreakRoadStreakRemaining = 0;
 
-    public void EnsurePart3InfiniteBuffer(int currentSegmentIndex, int bossPhase, int bufferAhead = 5)
+    public void ClearSegmentsAheadOf(int keepUpToSegmentIndex)
+    {
+        for (int i = activeSegments.Count - 1; i >= 0; i--)
+        {
+            if (activeSegments[i].index > keepUpToSegmentIndex)
+            {
+                if (activeSegments[i].rootObject != null)
+                {
+                    Destroy(activeSegments[i].rootObject);
+                }
+                activeSegments.RemoveAt(i);
+            }
+        }
+    }
+
+    public void EnsurePart3InfiniteBuffer(int currentSegmentIndex, int bossPhase, int bufferAhead = 5, bool forceStraightOnly = false)
     {
         EnsureMaterials();
 
@@ -592,25 +614,42 @@ public class Part1TrackGenerator : MonoBehaviour
         while (lastSeg.index < currentSegmentIndex + bufferAhead)
         {
             int nextIdx = lastSeg.index + 1;
-            part3InfiniteCycle++;
-
             Part1SegmentType nextType;
             float customLen = 0f;
             float elev = 0f;
+            bool isBossBreakRoad = false;
 
-            // In Phase 3, every 3rd segment is a Boss Path-Breaking Straight/Jump!
-            if (bossPhase >= 3 && part3InfiniteCycle % 3 == 0)
+            if (forceStraightOnly)
+            {
+                nextType = Part1SegmentType.Straight;
+                customLen = 14f;
+            }
+            else if (bossPhase >= 3 && part3BreakRoadStreakRemaining > 0)
             {
                 nextType = Part1SegmentType.JumpGap;
+                isBossBreakRoad = true;
+                part3BreakRoadStreakRemaining--;
             }
             else
             {
-                int roll = part3InfiniteCycle % 5;
-                if (roll == 1) { nextType = Part1SegmentType.Fork4Way3D; elev = 3.5f; }
-                else if (roll == 2) { nextType = Part1SegmentType.DropJump; elev = -6.5f; }
-                else if (roll == 3) { nextType = Part1SegmentType.Fork5Way3D; elev = 4.5f; }
-                else if (roll == 4) { nextType = Part1SegmentType.Hump; customLen = 24f; elev = 4.2f; }
-                else { nextType = Part1SegmentType.JumpGap; }
+                part3InfiniteCycle++;
+
+                if (bossPhase >= 3 && part3InfiniteCycle % 4 == 0)
+                {
+                    int streakCount = UnityEngine.Random.Range(3, 6);
+                    part3BreakRoadStreakRemaining = streakCount - 1;
+                    nextType = Part1SegmentType.JumpGap;
+                    isBossBreakRoad = true;
+                }
+                else
+                {
+                    int roll = part3InfiniteCycle % 5;
+                    if (roll == 1) { nextType = Part1SegmentType.Fork4Way3D; elev = 3.5f; }
+                    else if (roll == 2) { nextType = Part1SegmentType.DropJump; elev = -6.5f; }
+                    else if (roll == 3) { nextType = Part1SegmentType.Fork5Way3D; elev = 4.5f; }
+                    else if (roll == 4) { nextType = Part1SegmentType.Hump; customLen = 24f; elev = 4.2f; }
+                    else { nextType = Part1SegmentType.JumpGap; }
+                }
             }
 
             GeneratedTrackSegment seg = new GeneratedTrackSegment
@@ -625,16 +664,23 @@ public class Part1TrackGenerator : MonoBehaviour
                 minGroundY = lastSeg.endPos.y
             };
 
-            GameObject segObj = new GameObject($"Seg_{nextIdx:00}_Part3_Infinite_{nextType}");
+            GameObject segObj = new GameObject($"Seg_{nextIdx:00}_Part3_Infinite_{(isBossBreakRoad ? "BossBreakRoad" : nextType.ToString())}");
             segObj.transform.SetParent(trackRoot, false);
             seg.rootObject = segObj;
 
             Material edgeMat = hardEdgeMat;
             switch (nextType)
             {
+                case Part1SegmentType.Straight: BuildStraightSegment(seg, customLen > 0f ? customLen : 14f, edgeMat); break;
                 case Part1SegmentType.Hump: BuildHumpSegment(seg, customLen, elev, edgeMat); break;
                 case Part1SegmentType.DropJump: BuildJumpSegment(seg, hardDropJumpGap, elev, edgeMat); break;
-                case Part1SegmentType.JumpGap: BuildJumpSegment(seg, hardJumpGap, 0f, edgeMat); break;
+                case Part1SegmentType.JumpGap:
+                    BuildJumpSegment(seg, hardJumpGap, 0f, edgeMat);
+                    if (isBossBreakRoad)
+                    {
+                        AttachBossBreakableBridge(seg, edgeMat);
+                    }
+                    break;
                 case Part1SegmentType.Fork4Way3D: BuildForkSegment(seg, 4, true, elev, edgeMat); break;
                 case Part1SegmentType.Fork5Way3D: BuildForkSegment(seg, 5, true, elev, edgeMat); break;
                 default: BuildStraightSegment(seg, 20f, edgeMat); break;
@@ -644,6 +690,30 @@ public class Part1TrackGenerator : MonoBehaviour
             activeSegments.Add(seg);
             lastSeg = seg;
         }
+    }
+
+    private void AttachBossBreakableBridge(GeneratedTrackSegment seg, Material edgeMat)
+    {
+        Vector3 fwd = seg.startHeading * Vector3.forward;
+        float gapLen = seg.gapEndDist - seg.gapStartDist;
+        Vector3 bridgeCenter = seg.startPos + fwd * (seg.gapStartDist + gapLen * 0.5f);
+
+        GameObject bridgeRoot = new GameObject("BossBreakableBridge");
+        bridgeRoot.transform.SetParent(seg.rootObject.transform, false);
+
+        CreateOrientedPlatform(
+            bridgeRoot.transform,
+            bridgeCenter,
+            seg.startHeading,
+            new Vector3(platformWidth, platformThickness, gapLen + 0.1f),
+            edgeMat,
+            true
+        );
+
+        seg.isBossBreakableRoad = true;
+        seg.bossBreakTriggered = false;
+        seg.breakableRoadSectionObj = bridgeRoot;
+        seg.bossBreakTargetWorldPos = bridgeCenter + Vector3.up * 0.25f;
     }
 
     public GeneratedTrackSegment GetSegmentByIndex(int segmentIndex)

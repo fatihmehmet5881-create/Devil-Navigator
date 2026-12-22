@@ -1,0 +1,17 @@
+# ==========================================
+# CHAPTER 2 - ENGINE VOID PURSUIT
+# ==========================================
+
+[Ch2_Part3Intro]
+Did you really think you could outrun the Engine, #13547?
+Assembling combat chassis. Protocol Override initiated.
+No more tests. Terminating rogue asset!
+
+[Ch2_Phase2]
+Armor integrity compromised. Escalating output to Phase 2!
+
+[Ch2_Phase3]
+Enough! If you won't stop running, I will erase the track beneath you!
+
+[Ch2_BossDefeated]
+CRITICAL ERROR — CORE MELTDOWN — OVERLOADING ALL SECTORS!!

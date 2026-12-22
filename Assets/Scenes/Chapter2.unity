@@ -1128,7 +1128,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Part1TrackGenerator
   startAtPart2ForTesting: 0
-  startAtPart3ForTesting: 1
+  startAtPart3ForTesting: 0
   ammoBoxSpawnChancePerFork: 0.6
   optionalCustomAmmoPrefab: {fileID: 0}
   trackBlueprint:
@@ -1743,6 +1743,15 @@ MonoBehaviour:
   phase2Color: {r: 0.85, g: 0.05, b: 0.12, a: 1}
   phase3Color: {r: 0.68, g: 0.14, b: 1, a: 1}
   deathBeamColor: {r: 0.42, g: 0.04, b: 0.78, a: 1}
+  trackBreakLaserColor: {r: 0.95, g: 0.04, b: 0.12, a: 1}
+  trackBreakChargeDuration: 0.85
+  companionHeadPrefab: {fileID: 4803959630022948085, guid: bb6c2ac15090e7346b2be6b8737fde39, type: 3}
+  headLocalOffset: {x: 0, y: 6, z: 0}
+  headLocalEuler: {x: 0, y: 0, z: 0}
+  headScale: 3
+  shieldRadius: 10
+  shieldFlashColor: {r: 0.25, g: 0.82, b: 1, a: 0.42}
+  shieldFlashDuration: 0.35
 --- !u!1 &775292566
 GameObject:
   m_ObjectHideFlags: 0
@@ -2030,6 +2039,58 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: ammoPickupClip
+      value: 
+      objectReference: {fileID: 8300000, guid: bbfe58e5e7490b1419e589f9657b72b6, type: 3}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: glitchDodgeClip
+      value: 
+      objectReference: {fileID: 8300000, guid: 4d3713daec309dd4698c4641fce7568d, type: 3}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: ammoPickupVolume
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: bossLaserFireClip
+      value: 
+      objectReference: {fileID: 8300000, guid: 2e8ab769211f76b45b364a284417b88c, type: 3}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: glitchDodgeVolume
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: bossTrackBreakClip
+      value: 
+      objectReference: {fileID: 8300000, guid: dc67d9798a0f0934ca0888bcc6dc3f9a, type: 3}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: bossLaserChargeClip
+      value: 
+      objectReference: {fileID: 8300000, guid: b772b1b948119fe40b0f35cb66f51066, type: 3}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: obstacleShatterClip
+      value: 
+      objectReference: {fileID: 8300000, guid: 40a4a4b94d12eaa4488985f6f5545c19, type: 3}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: bossLaserChargeVolume
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: bossOverloadDeathClip
+      value: 
+      objectReference: {fileID: 8300000, guid: a6326f5e8d86088498b6013a8b2d247a, type: 3}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: bossShieldDeflectClip
+      value: 
+      objectReference: {fileID: 8300000, guid: ab8c91cbd5deddd4e894d66f7ef2cbb1, type: 3}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: obstacleShatterVolume
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 3476365299192076529, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+      propertyPath: bossShieldDeflectVolume
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 5752846685793791578, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
       propertyPath: m_Name
       value: SFXManager
@@ -2039,6 +2100,64 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1dd51bdb14ff8e14d8e88988a2e8f3fa, type: 3}
+--- !u!1 &858035549
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 858035550}
+  - component: {fileID: 858035551}
+  m_Layer: 0
+  m_Name: CompanionDialogueManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &858035550
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 858035549}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &858035551
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 858035549}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d815012721354340b1eeb470de8ebe9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CompanionDialogueManager
+  companionCamera: {fileID: 0}
+  playerNavController: {fileID: 208196}
+  playerCameraTransform: {fileID: 1930352348}
+  playerAgent: {fileID: 1838972866}
+  cargoController: {fileID: 1838972865}
+  dialogueTextFile: {fileID: 4900000, guid: 97ea8382b1dd7354188489e85ac40a93, type: 3}
+  speakerName: Companion
+  lookToCompanionDuration: 0.65
+  returnLookDuration: 0.55
+  liveTrackSpeed: 8
+  charactersPerSecond: 45
+  bodyFontSize: 30
+  speakerFontSize: 22
+  continueHint: '[SPACE / CLICK]'
 --- !u!1 &881204414
 GameObject:
   m_ObjectHideFlags: 0
@@ -2481,10 +2600,6 @@ PrefabInstance:
     - target: {fileID: 395602219918979639, guid: be098307c7d888d41988e93fde85641e, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6999881936209305337, guid: be098307c7d888d41988e93fde85641e, type: 3}
-      propertyPath: initialMusicMode
-      value: 3
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -3356,7 +3471,7 @@ MonoBehaviour:
   playerNavController: {fileID: 208196}
   mainMixer: {fileID: 24100000, guid: 30ed7352cb5e62b4b873cdef4f1cc9a6, type: 2}
   sfxMixerGroup: {fileID: 4147270024893681787, guid: 30ed7352cb5e62b4b873cdef4f1cc9a6, type: 2}
-  clickSound: {fileID: 8300000, guid: 051dae2639190e04089240f266db69fe, type: 3}
+  clickSound: {fileID: 8300000, guid: ef3fae518fd06cd4392b7ce511762c3a, type: 3}
   clickVolume: 0.65
   pauseRootPanel: {fileID: 1308972284}
   pauseMainPanel: {fileID: 1927516635}
@@ -4056,6 +4171,7 @@ SceneRoots:
   - {fileID: 1076015792}
   - {fileID: 797476593}
   - {fileID: 1771103811}
+  - {fileID: 858035550}
   - {fileID: 1832374590}
   - {fileID: 2094994311}
   - {fileID: 1316511772}

@@ -453,11 +453,18 @@ public class Chapter2RunnerController : MonoBehaviour
             HandleGlitchDodgeInput();
             if (activePartPhase == Chapter2PartPhase.Part3)
             {
-                trackGenerator.EnsurePart3InfiniteBuffer(currentSegmentIndex, bossController != null ? bossController.CurrentPhase : 1);
+                bool isTalking = CompanionDialogueManager.Instance != null && CompanionDialogueManager.Instance.IsDialogueActive;
+                trackGenerator.EnsurePart3InfiniteBuffer(
+                    currentSegmentIndex,
+                    bossController != null ? bossController.CurrentPhase : 1,
+                    isTalking ? 2 : 5,
+                    isTalking
+                );
                 trackGenerator.CleanupBehindSegment(currentSegmentIndex);
             }
             UpdateTrackMovement();
             UpdateForkSelectionAndTraps();
+            UpdatePhase3BossTrackBreaking();
             UpdateJumpHintUI();
         }
         else
@@ -1038,8 +1045,14 @@ public class Chapter2RunnerController : MonoBehaviour
         bool showHint = false;
         bool isDropJump = false;
 
+
         if (seg != null && (seg.type == Part1SegmentType.JumpGap || seg.type == Part1SegmentType.DropJump))
         {
+            if (seg.isBossBreakableRoad && !seg.bossBreakTriggered)
+            {
+                jumpHintText.gameObject.SetActive(false);
+                return;
+            }
             float distToEdge = seg.gapStartDist - distanceAlongSegment;
             if (distToEdge <= 11f && distToEdge >= -0.4f)
             {
@@ -1307,9 +1320,119 @@ public class Chapter2RunnerController : MonoBehaviour
         {
             glitchDodgeTimer = glitchDodgeDuration;
             glitchCooldownTimer = glitchDodgeCooldown;
-            SFXManager.Instance?.PlayRangeStep();
+            SFXManager.Instance?.PlayGlitchDodge();
             TriggerCameraShake(0.18f, 0.12f);
             ShowStatusBanner("GLITCH DODGE!", new Color(0.2f, 0.95f, 1f), 0.55f);
+        }
+    }
+
+    private void UpdatePhase3BossTrackBreaking()
+    {
+        if (activePartPhase != Chapter2PartPhase.Part3 || bossController == null || bossController.CurrentPhase < 3)
+        {
+            if (bossController != null) bossController.SetPathBreakStance(false);
+            return;
+        }
+
+        GeneratedTrackSegment seg = trackGenerator.GetSegmentByIndex(currentSegmentIndex);
+        GeneratedTrackSegment nextSeg = trackGenerator.GetSegmentByIndex(currentSegmentIndex + 1);
+
+        // 1. Straight Road Break -> Charge then blast dynamic Jump Gap
+        GeneratedTrackSegment breakRoad = null;
+        float distToGapStart = float.MaxValue;
+
+        if (seg != null && seg.isBossBreakableRoad && !seg.bossBreakTriggered)
+        {
+            breakRoad = seg;
+            distToGapStart = seg.gapStartDist - distanceAlongSegment;
+        }
+        else if (nextSeg != null && nextSeg.isBossBreakableRoad && !nextSeg.bossBreakTriggered && seg != null)
+        {
+            breakRoad = nextSeg;
+            distToGapStart = (seg.totalLength - distanceAlongSegment) + nextSeg.gapStartDist;
+        }
+
+        if (breakRoad != null && distToGapStart <= 40f)
+        {
+            bossController.SetPathBreakStance(true);
+
+            if (distToGapStart <= 28f)
+            {
+                breakRoad.bossBreakTriggered = true;
+                GeneratedTrackSegment targetRoad = breakRoad;
+
+                bossController.FireTrackBreakLaser(targetRoad.bossBreakTargetWorldPos, () =>
+                {
+                    if (targetRoad.breakableRoadSectionObj != null)
+                    {
+                        targetRoad.breakableRoadSectionObj.SetActive(false);
+                    }
+                    TriggerCameraShake(0.28f, 0.18f);
+                    ShowStatusBanner("PATH SHATTERED — JUMP!", new Color(1f, 0.18f, 0.22f), 1.3f);
+                });
+            }
+            return;
+        }
+
+        bossController.SetPathBreakStance(false);
+
+        // 2. Phase 3 Fork Lane Destruction (charges then obliterates lane)
+        GeneratedTrackSegment targetFork = null;
+        float distToSplit = float.MaxValue;
+
+        if (seg != null && seg.isFork && !seg.bossForkBreakTriggered && distanceAlongSegment < seg.approachEndDist)
+        {
+            targetFork = seg;
+            distToSplit = seg.approachEndDist - distanceAlongSegment;
+        }
+        else if (nextSeg != null && nextSeg.isFork && !nextSeg.bossForkBreakTriggered && seg != null)
+        {
+            targetFork = nextSeg;
+            distToSplit = (seg.totalLength - distanceAlongSegment) + nextSeg.approachEndDist;
+        }
+
+        if (targetFork != null && distToSplit <= 32f)
+        {
+            targetFork.bossForkBreakTriggered = true;
+
+            int safeCount = 0;
+            for (int i = 0; i < targetFork.branches.Count; i++)
+            {
+                if (targetFork.branches[i].IsSafe && !targetFork.branches[i].IsCrushed) safeCount++;
+            }
+
+            RunnerPathBranch victim = null;
+            for (int i = 0; i < targetFork.branches.Count; i++)
+            {
+                RunnerPathBranch b = targetFork.branches[i];
+                if (b.IsCrushed || b.IsLocked) continue;
+
+                if (safeCount >= 2 && b.IsSafe)
+                {
+                    victim = b;
+                    break;
+                }
+                if (!b.IsSafe && victim == null)
+                {
+                    victim = b;
+                }
+            }
+
+            if (victim != null)
+            {
+                Vector3 fwd = targetFork.startHeading * Vector3.forward;
+                Vector3 right = targetFork.startHeading * Vector3.right;
+                float midDist = (targetFork.laneStartDist + targetFork.laneEndDist) * 0.5f;
+                Vector3 blastPos = targetFork.startPos + fwd * midDist + right * victim.LocalLaneX + Vector3.up * victim.PeakLocalY;
+
+                RunnerPathBranch branchToDestroy = victim;
+                bossController.FireTrackBreakLaser(blastPos, () =>
+                {
+                    if (branchToDestroy != null) branchToDestroy.DestroyBranchByBossLaser();
+                    TriggerCameraShake(0.22f, 0.14f);
+                    ShowStatusBanner("LANE OBLITERATED!", new Color(1f, 0.18f, 0.22f), 1.1f);
+                });
+            }
         }
     }
 
@@ -1319,6 +1442,7 @@ public class Chapter2RunnerController : MonoBehaviour
         SnapshotCheckpointWeaponState();
         SFXManager.Instance?.PlayCheckpointComplete();
         ShowStatusBanner($"BOSS PHASE {newPhase} — CHECKPOINT SAVED", new Color(0.8f, 0.35f, 1f), 2.2f);
+        trackGenerator.ClearSegmentsAheadOf(currentSegmentIndex);
     }
 
     private void HandlePlayerHitByBossLaser()

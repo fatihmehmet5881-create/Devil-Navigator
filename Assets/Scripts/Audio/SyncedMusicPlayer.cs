@@ -6,7 +6,8 @@ public enum MusicMode
     Lab,
     Action,
     Tension,
-    Escape
+    Escape,
+    BossPhase3
 }
 
 public class SyncedMusicPlayer : MonoBehaviour
@@ -29,6 +30,7 @@ public class SyncedMusicPlayer : MonoBehaviour
     [SerializeField] private AudioSource actionMusicSource;
     [SerializeField] private AudioSource tensionMusicSource;
     [SerializeField] private AudioSource escapeMusicSource;
+    [SerializeField] private AudioSource bossPhase3MusicSource;
 
     [Header("Normal Volumes")]
     [Range(0f, 1f)] [SerializeField] private float musicVolume = 0.6f;
@@ -36,6 +38,7 @@ public class SyncedMusicPlayer : MonoBehaviour
     [Range(0f, 1f)] [SerializeField] private float actionMusicVolume = 0.55f;
     [Range(0f, 1f)] [SerializeField] private float tensionMusicVolume = 0.6f;
     [Range(0f, 1f)] [SerializeField] private float escapeMusicVolume = 0.65f;
+    [Range(0f, 1f)] [SerializeField] private float bossPhase3MusicVolume = 0.7f;
 
     [Header("Dialogue Volumes")]
     [Range(0f, 1f)] [SerializeField] private float dialogueMusicVolume = 0.2f;
@@ -50,12 +53,14 @@ public class SyncedMusicPlayer : MonoBehaviour
     private float actionWeight = 0f;
     private float tensionWeight = 0f;
     private float escapeWeight = 0f;
+    private float bossPhase3Weight = 0f;
 
     private float currentLabMusicBaseVol;
     private float currentLabVocalBaseVol;
     private float currentActionBaseVol;
     private float currentTensionBaseVol;
     private float currentEscapeBaseVol;
+    private float currentBossPhase3BaseVol;
 
     void Awake()
     {
@@ -66,16 +71,19 @@ public class SyncedMusicPlayer : MonoBehaviour
         currentActionBaseVol = actionMusicVolume;
         currentTensionBaseVol = tensionMusicVolume;
         currentEscapeBaseVol = escapeMusicVolume;
+        currentBossPhase3BaseVol = bossPhase3MusicVolume;
 
         AssignMixerGroup(musicSource);
         AssignMixerGroup(vocalSource);
         AssignMixerGroup(actionMusicSource);
         AssignMixerGroup(tensionMusicSource);
         AssignMixerGroup(escapeMusicSource);
+        AssignMixerGroup(bossPhase3MusicSource);
 
         PrepareSecondarySource(actionMusicSource);
         PrepareSecondarySource(tensionMusicSource);
         PrepareSecondarySource(escapeMusicSource);
+        PrepareSecondarySource(bossPhase3MusicSource);
     }
 
     void OnDestroy()
@@ -124,6 +132,7 @@ public class SyncedMusicPlayer : MonoBehaviour
         actionWeight = currentMode == MusicMode.Action ? 1f : 0f;
         tensionWeight = currentMode == MusicMode.Tension ? 1f : 0f;
         escapeWeight = currentMode == MusicMode.Escape ? 1f : 0f;
+        bossPhase3Weight = currentMode == MusicMode.BossPhase3 ? 1f : 0f;
 
         if (musicSource != null)
         {
@@ -162,6 +171,10 @@ public class SyncedMusicPlayer : MonoBehaviour
         else if (currentMode == MusicMode.Escape)
         {
             StartSecondaryAtOffset(escapeMusicSource, escapeMusicVolume, startOffset);
+        }
+        else if (currentMode == MusicMode.BossPhase3)
+        {
+            StartSecondaryAtOffset(bossPhase3MusicSource, bossPhase3MusicVolume, startOffset);
         }
     }
 
@@ -204,6 +217,7 @@ public class SyncedMusicPlayer : MonoBehaviour
             case MusicMode.Action: return actionMusicSource;
             case MusicMode.Tension: return tensionMusicSource;
             case MusicMode.Escape: return escapeMusicSource;
+            case MusicMode.BossPhase3: return bossPhase3MusicSource;
             default: return musicSource;
         }
     }
@@ -225,6 +239,10 @@ public class SyncedMusicPlayer : MonoBehaviour
         {
             escapeMusicSource.Play();
         }
+        else if (newMode == MusicMode.BossPhase3 && bossPhase3MusicSource != null && !bossPhase3MusicSource.isPlaying)
+        {
+            bossPhase3MusicSource.Play();
+        }
     }
 
     void Update()
@@ -240,18 +258,21 @@ public class SyncedMusicPlayer : MonoBehaviour
         actionWeight = Mathf.MoveTowards(actionWeight, currentMode == MusicMode.Action ? 1f : 0f, fadeStep);
         tensionWeight = Mathf.MoveTowards(tensionWeight, currentMode == MusicMode.Tension ? 1f : 0f, fadeStep);
         escapeWeight = Mathf.MoveTowards(escapeWeight, currentMode == MusicMode.Escape ? 1f : 0f, fadeStep);
+        bossPhase3Weight = Mathf.MoveTowards(bossPhase3Weight, currentMode == MusicMode.BossPhase3 ? 1f : 0f, fadeStep);
 
         float targetLabMusic = inDialogue ? Mathf.Min(musicVolume, dialogueMusicVolume) : musicVolume;
         float targetLabVocal = inDialogue ? Mathf.Min(normalVocalVolume, dialogueVocalVolume) : normalVocalVolume;
         float targetAction = inDialogue ? Mathf.Min(actionMusicVolume, dialogueMusicVolume) : actionMusicVolume;
         float targetTension = inDialogue ? Mathf.Min(tensionMusicVolume, dialogueMusicVolume) : tensionMusicVolume;
         float targetEscape = inDialogue ? Mathf.Min(escapeMusicVolume, dialogueMusicVolume) : escapeMusicVolume;
+        float targetBossPhase3 = inDialogue ? Mathf.Min(bossPhase3MusicVolume, dialogueMusicVolume) : bossPhase3MusicVolume;
 
         currentLabMusicBaseVol = Mathf.MoveTowards(currentLabMusicBaseVol, targetLabMusic, duckStep);
         currentLabVocalBaseVol = Mathf.MoveTowards(currentLabVocalBaseVol, targetLabVocal, duckStep);
         currentActionBaseVol = Mathf.MoveTowards(currentActionBaseVol, targetAction, duckStep);
         currentTensionBaseVol = Mathf.MoveTowards(currentTensionBaseVol, targetTension, duckStep);
         currentEscapeBaseVol = Mathf.MoveTowards(currentEscapeBaseVol, targetEscape, duckStep);
+        currentBossPhase3BaseVol = Mathf.MoveTowards(currentBossPhase3BaseVol, targetBossPhase3, duckStep);
 
         if (musicSource != null)
         {
@@ -266,6 +287,7 @@ public class SyncedMusicPlayer : MonoBehaviour
         ApplySecondarySource(actionMusicSource, currentActionBaseVol, actionWeight, MusicMode.Action);
         ApplySecondarySource(tensionMusicSource, currentTensionBaseVol, tensionWeight, MusicMode.Tension);
         ApplySecondarySource(escapeMusicSource, currentEscapeBaseVol, escapeWeight, MusicMode.Escape);
+        ApplySecondarySource(bossPhase3MusicSource, currentBossPhase3BaseVol, bossPhase3Weight, MusicMode.BossPhase3);
     }
 
     private void ApplySecondarySource(AudioSource source, float baseVol, float weight, MusicMode mode)

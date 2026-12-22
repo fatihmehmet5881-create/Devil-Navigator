@@ -95,7 +95,7 @@ public class RunnerAmmoPickup : MonoBehaviour
             weapon.AddReserveMagazines(MagazinesReward);
         }
 
-        SFXManager.Instance?.PlayCargoPickup();
+        SFXManager.Instance?.PlayAmmoPickup();
 
         if (visualRoot != null)
         {

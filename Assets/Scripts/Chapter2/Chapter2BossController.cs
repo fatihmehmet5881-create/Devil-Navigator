@@ -36,6 +36,17 @@ public class Chapter2BossController : MonoBehaviour
     [SerializeField] private Color phase2Color = new Color(0.85f, 0.05f, 0.12f, 1f);  // Deep Crimson
     [SerializeField] private Color phase3Color = new Color(0.68f, 0.14f, 1f, 1f);     // Purple
     [SerializeField] private Color deathBeamColor = new Color(0.42f, 0.04f, 0.78f, 1f); // Dark Purple
+    [SerializeField] private Color trackBreakLaserColor = new Color(0.95f, 0.04f, 0.12f, 1f); // Deep Crimson
+    [SerializeField] private float trackBreakChargeDuration = 0.85f;
+
+    [Header("Companion Head & Shield")]
+    [SerializeField] private GameObject companionHeadPrefab;
+    [SerializeField] private Vector3 headLocalOffset = new Vector3(0f, 3.1f, 0f);
+    [SerializeField] private Vector3 headLocalEuler = Vector3.zero;
+    [SerializeField] private float headScale = 1.6f;
+    [SerializeField] private float shieldRadius = 2.4f;
+    [SerializeField] private Color shieldFlashColor = new Color(0.25f, 0.82f, 1f, 0.42f);
+    [SerializeField] private float shieldFlashDuration = 0.35f;
 
     public BossState State { get; private set; } = BossState.Inactive;
     public int CurrentPhase { get; private set; } = 1;
@@ -68,6 +79,7 @@ public class Chapter2BossController : MonoBehaviour
     private Material coreEyeMat;
     private Material armorMat;
     private Material armorAccentMat;
+    private readonly List<Material> headGlowMaterials = new List<Material>();
     private readonly List<UnityEngine.Object> runtimeAssets = new List<UnityEngine.Object>();
 
     // HUD
@@ -80,6 +92,7 @@ public class Chapter2BossController : MonoBehaviour
 
     private Coroutine activeSequenceRoutine;
     private Coroutine activeLaserRoutine;
+    private Coroutine activeTrackBreakRoutine;
     private Coroutine coreFlashRoutine;
 
     public void Initialize(Transform player, Func<Vector3> pathForwardProvider, Func<bool> playerDodgingProvider)
@@ -156,10 +169,28 @@ public class Chapter2BossController : MonoBehaviour
         IsInPathBreakStance = active;
     }
 
-    public void FireTrackBreakLaser(Vector3 targetWorldPoint)
+    public void FireTrackBreakLaser(Vector3 targetWorldPoint, Action onImpact = null)
     {
-        if (State != BossState.CombatActive || laserLine == null) return;
-        StartCoroutine(TrackBreakLaserRoutine(targetWorldPoint));
+        if (State != BossState.CombatActive || laserLine == null)
+        {
+            onImpact?.Invoke();
+            return;
+        }
+
+        // Cancel any ongoing player-targeting laser so two beams never overlap
+        if (activeLaserRoutine != null)
+        {
+            StopCoroutine(activeLaserRoutine);
+            activeLaserRoutine = null;
+        }
+
+        if (activeTrackBreakRoutine != null)
+        {
+            StopCoroutine(activeTrackBreakRoutine);
+            activeTrackBreakRoutine = null;
+        }
+
+        activeTrackBreakRoutine = StartCoroutine(TrackBreakLaserRoutine(targetWorldPoint, onImpact));
     }
 
     public void StopBoss()
@@ -176,6 +207,7 @@ public class Chapter2BossController : MonoBehaviour
     {
         if (activeSequenceRoutine != null) { StopCoroutine(activeSequenceRoutine); activeSequenceRoutine = null; }
         if (activeLaserRoutine != null) { StopCoroutine(activeLaserRoutine); activeLaserRoutine = null; }
+        if (activeTrackBreakRoutine != null) { StopCoroutine(activeTrackBreakRoutine); activeTrackBreakRoutine = null; }
         if (coreFlashRoutine != null) { StopCoroutine(coreFlashRoutine); coreFlashRoutine = null; }
         StopAllCoroutines();
     }
@@ -185,37 +217,60 @@ public class Chapter2BossController : MonoBehaviour
         State = BossState.IntroApproaching;
         SFXManager.Instance?.PlayCubeDrop();
 
-        Vector3 fwd = GetForward();
-        Vector3 startPos = playerTransform.position - fwd * 14f + Vector3.up * 4.5f;
-        bossRoot.transform.position = startPos;
-        SetArmorOpenAmount(2.2f);
+        SetArmorOpenAmount(2.8f); // Armor plates start scattered wide
+        CompanionDialogueManager.Instance?.StartAutoDialogue("Ch2_Part3Intro", 1.8f, true);
 
-        ShowDialogue("COMPANION: Did you really think you could outrun the Engine, #13547?");
-
+        // Stage 1: Swoop past player's right shoulder from behind into front view
         float elapsed = 0f;
-        const float approachDuration = 3.2f;
-        while (elapsed < approachDuration)
+        const float sweepDuration = 2.0f;
+        while (elapsed < sweepDuration)
         {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / approachDuration);
+            if (Time.timeScale > 0f && !PauseMenuController.IsPaused)
+                elapsed += Time.deltaTime;
+
+            float t = Mathf.Clamp01(elapsed / sweepDuration);
             float smooth = Mathf.SmoothStep(0f, 1f, t);
 
-            Vector3 targetPos = GetDesiredBossWorldPos();
-            Vector3 behindPos = playerTransform.position - GetForward() * 10f + Vector3.up * 4.5f;
-            bossRoot.transform.position = Vector3.Lerp(behindPos, targetPos, smooth);
+            Vector3 fwd = GetForward();
+            Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
 
-            SetArmorOpenAmount(Mathf.Lerp(2.2f, 0f, smooth));
+            Vector3 p0 = playerTransform.position - fwd * 12f + right * 4.5f + Vector3.up * 3.5f;
+            Vector3 p1 = playerTransform.position + fwd * 4f + right * 7.5f + Vector3.up * 6.5f;
+            Vector3 p2 = playerTransform.position + fwd * 15f + Vector3.up * 5.8f;
+
+            Vector3 pos = Mathf.Pow(1f - smooth, 2f) * p0
+                        + 2f * (1f - smooth) * smooth * p1
+                        + Mathf.Pow(smooth, 2f) * p2;
+
+            bossRoot.transform.position = pos;
             bossRoot.transform.LookAt(playerTransform.position + Vector3.up * 1.4f);
             yield return null;
         }
 
+        // Stage 2: Magnetically lock armor plates while pulling back to combat offset
         SFXManager.Instance?.PlayCubeDrop();
-        ShowDialogue("COMPANION: Protocol Override. Terminating rogue asset!");
-        yield return new WaitForSeconds(1.8f);
+        elapsed = 0f;
+        const float assembleDuration = 1.6f;
+        while (elapsed < assembleDuration)
+        {
+            if (Time.timeScale > 0f && !PauseMenuController.IsPaused)
+                elapsed += Time.deltaTime;
 
-        if (bossDialoguePanel != null) bossDialoguePanel.SetActive(false);
+            float t = Mathf.Clamp01(elapsed / assembleDuration);
+            float smooth = Mathf.SmoothStep(0f, 1f, t);
+
+            Vector3 closeHover = playerTransform.position + GetForward() * 15f + Vector3.up * 5.8f;
+            Vector3 combatPos = GetDesiredBossWorldPos();
+
+            bossRoot.transform.position = Vector3.Lerp(closeHover, combatPos, smooth);
+            SetArmorOpenAmount(Mathf.Lerp(2.8f, 0f, smooth));
+            bossRoot.transform.LookAt(playerTransform.position + Vector3.up * 1.4f);
+            yield return null;
+        }
+
+        SetArmorOpenAmount(0f);
         State = BossState.CombatActive;
-        attackTimer = 2.2f;
+        attackTimer = 2.0f;
         activeSequenceRoutine = null;
     }
 
@@ -252,7 +307,8 @@ public class Chapter2BossController : MonoBehaviour
         {
             SetArmorOpenAmount(Mathf.Lerp(currentArmorOpenValue, 0f, Time.deltaTime * 8f));
 
-            if (activeLaserRoutine == null)
+            bool isTalking = CompanionDialogueManager.Instance != null && CompanionDialogueManager.Instance.IsDialogueActive;
+            if (!isTalking && activeLaserRoutine == null && activeTrackBreakRoutine == null)
             {
                 attackTimer -= Time.deltaTime;
                 if (attackTimer <= 0f)
@@ -269,7 +325,7 @@ public class Chapter2BossController : MonoBehaviour
         SetLaserColor(phaseCol);
 
         // 1. Telegraph / Charge thin targeting beam (unscaled time so slow-mo doesn't desync dodge timing)
-        SFXManager.Instance?.PlayButtonPress();
+        SFXManager.Instance?.PlayBossLaserCharge();
         laserLine.enabled = true;
 
         float elapsed = 0f;
@@ -290,7 +346,7 @@ public class Chapter2BossController : MonoBehaviour
         }
 
         // 2. Fire thick main laser beam
-        SFXManager.Instance?.PlayGunShot();
+        SFXManager.Instance?.PlayBossLaserFire();
         laserLine.startWidth = 0.65f;
         laserLine.endWidth = 0.85f;
         laserLine.SetPosition(0, coreTransform.position);
@@ -326,30 +382,54 @@ public class Chapter2BossController : MonoBehaviour
         }
     }
 
-    private IEnumerator TrackBreakLaserRoutine(Vector3 targetPoint)
+    private IEnumerator TrackBreakLaserRoutine(Vector3 targetPoint, Action onImpact)
     {
-        SetLaserColor(phase3Color);
+        SetLaserColor(trackBreakLaserColor);
         laserLine.enabled = true;
-        laserLine.startWidth = 0.45f;
-        laserLine.endWidth = 0.7f;
-        SFXManager.Instance?.PlayCubeDrop();
+        SFXManager.Instance?.PlayBossLaserCharge();
 
-        float dur = 0.35f;
-        while (dur > 0f)
+        // 1. Charge phase: thin pulsing crimson beam locking onto the road/lane
+        float elapsed = 0f;
+        while (elapsed < trackBreakChargeDuration)
         {
             if (Time.timeScale > 0f && !PauseMenuController.IsPaused)
             {
-                dur -= Time.unscaledDeltaTime;
+                elapsed += Time.deltaTime;
+            }
+
+            float t = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, trackBreakChargeDuration));
+            float pulse = Mathf.Lerp(0.06f, 0.22f, t) * (0.8f + 0.35f * Mathf.Sin(Time.unscaledTime * 36f));
+            laserLine.startWidth = pulse;
+            laserLine.endWidth = pulse * 1.4f;
+            laserLine.SetPosition(0, coreTransform.position);
+            laserLine.SetPosition(1, targetPoint);
+            yield return null;
+        }
+
+        // 2. Impact blast: thick crimson beam + destroy the road/lane right on impact
+        SFXManager.Instance?.PlayBossTrackBreak();
+        onImpact?.Invoke();
+
+        laserLine.startWidth = 0.85f;
+        laserLine.endWidth = 1.35f;
+
+        float hold = 0.32f;
+        while (hold > 0f)
+        {
+            if (Time.timeScale > 0f && !PauseMenuController.IsPaused)
+            {
+                hold -= Time.unscaledDeltaTime;
             }
             laserLine.SetPosition(0, coreTransform.position);
             laserLine.SetPosition(1, targetPoint);
             yield return null;
         }
 
-        if (activeLaserRoutine == null)
-        {
-            laserLine.enabled = false;
-        }
+        laserLine.enabled = false;
+        activeTrackBreakRoutine = null;
+
+        // Give the player a brief breather before the next lethal laser can start
+        attackTimer = Mathf.Max(attackTimer, 1.6f);
     }
 
     public void ApplyCoreDamage(float damage)
@@ -379,6 +459,7 @@ public class Chapter2BossController : MonoBehaviour
             UpdatePhaseVisualColors();
             RefreshBossHUD();
             OnPhaseChanged?.Invoke(2);
+            CompanionDialogueManager.Instance?.StartAutoDialogue("Ch2_Phase2", 2.0f, true);
         }
         else if (CurrentPhase == 2 && currentHealth <= phase3Threshold)
         {
@@ -388,6 +469,8 @@ public class Chapter2BossController : MonoBehaviour
             UpdatePhaseVisualColors();
             RefreshBossHUD();
             OnPhaseChanged?.Invoke(3);
+            SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.BossPhase3);
+            CompanionDialogueManager.Instance?.StartAutoDialogue("Ch2_Phase3", 2.0f, true);
         }
     }
 
@@ -411,9 +494,11 @@ public class Chapter2BossController : MonoBehaviour
         State = BossState.DefeatedSequence;
         IsVulnerable = false;
         if (activeLaserRoutine != null) { StopCoroutine(activeLaserRoutine); activeLaserRoutine = null; }
+        if (activeTrackBreakRoutine != null) { StopCoroutine(activeTrackBreakRoutine); activeTrackBreakRoutine = null; }
         RefreshBossHUD();
 
-        ShowDialogue("COMPANION: CRITICAL ERROR — OVERLOADING ALL SECTORS!!");
+        CompanionDialogueManager.Instance?.StartAutoDialogue("Ch2_BossDefeated", 2.2f, true);
+        SFXManager.Instance?.PlayBossOverloadDeath();
         SetLaserColor(deathBeamColor);
         laserLine.enabled = true;
 
@@ -519,6 +604,14 @@ public class Chapter2BossController : MonoBehaviour
             if (armorAccentMat.HasProperty("_EmissionColor")) armorAccentMat.SetColor("_EmissionColor", c * 2.5f);
         }
         if (healthFillImage != null) healthFillImage.color = c;
+        Color headEmission = Color.Lerp(Color.white, c, 0.55f) * 0.05f;
+        for (int i = 0; i < headGlowMaterials.Count; i++)
+        {
+            if (headGlowMaterials[i] != null && headGlowMaterials[i].HasProperty("_EmissionColor"))
+            {
+                headGlowMaterials[i].SetColor("_EmissionColor", headEmission);
+            }
+        }
     }
 
     private void SetLaserColor(Color c)
@@ -618,6 +711,9 @@ public class Chapter2BossController : MonoBehaviour
         laserMat = new Material(unlit);
         runtimeAssets.Add(laserMat);
         laserLine.material = laserMat;
+
+        // 4. Companion Camera Head + Connector Neck + Invisible Energy Shield
+        BuildCompanionHeadAndShield();
     }
 
     private void BuildBossHUD()
@@ -747,6 +843,184 @@ public class Chapter2BossController : MonoBehaviour
         for (int i = 0; i < runtimeAssets.Count; i++)
         {
             if (runtimeAssets[i] != null) Destroy(runtimeAssets[i]);
+        }
+    }
+
+    private void BuildCompanionHeadAndShield()
+    {
+        // 1. Structural neck & glowing conduit visibly connecting the upper head to the lower weapon core
+        float neckHeight = Mathf.Max(0.8f, headLocalOffset.y);
+        Vector3 neckMid = headLocalOffset * 0.5f;
+
+        GameObject neckMain = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        neckMain.name = "HeadConnectorNeck";
+        Destroy(neckMain.GetComponent<Collider>());
+        neckMain.transform.SetParent(bossRoot.transform, false);
+        neckMain.transform.localPosition = neckMid;
+        neckMain.transform.localScale = new Vector3(0.55f, neckHeight * 0.5f, 0.55f);
+        MeshRenderer neckRend = neckMain.GetComponent<MeshRenderer>();
+        neckRend.sharedMaterial = armorMat;
+        neckRend.shadowCastingMode = ShadowCastingMode.Off;
+
+        // Side glowing support struts
+        for (int side = -1; side <= 1; side += 2)
+        {
+            GameObject strut = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            strut.name = side < 0 ? "NeckStrutL" : "NeckStrutR";
+            Destroy(strut.GetComponent<Collider>());
+            strut.transform.SetParent(bossRoot.transform, false);
+            strut.transform.localPosition = neckMid + new Vector3(side * 0.48f, 0f, 0f);
+            strut.transform.localScale = new Vector3(0.14f, neckHeight * 0.85f, 0.14f);
+            MeshRenderer sRend = strut.GetComponent<MeshRenderer>();
+            sRend.sharedMaterial = armorAccentMat;
+            sRend.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // 2. Upper Companion Camera Head Mount
+        GameObject headMount = new GameObject("CompanionHeadMount");
+        headMount.transform.SetParent(bossRoot.transform, false);
+        headMount.transform.localPosition = headLocalOffset;
+        headMount.transform.localRotation = Quaternion.Euler(headLocalEuler);
+        headMount.transform.localScale = Vector3.one * headScale;
+
+        if (companionHeadPrefab != null)
+        {
+            GameObject headVisual = Instantiate(companionHeadPrefab, headMount.transform);
+            headVisual.name = "CompanionCameraModel";
+            headVisual.transform.localPosition = Vector3.zero;
+            headVisual.transform.localRotation = Quaternion.identity;
+            headVisual.transform.localScale = Vector3.one;
+
+            // Strip Chapter 1 scripts and colliders so it acts purely as the boss's head visual
+            MonoBehaviour[] scripts = headVisual.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = 0; i < scripts.Length; i++) Destroy(scripts[i]);
+
+            Collider[] cols = headVisual.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++) Destroy(cols[i]);
+
+            // Apply subtle phase-tinted emission directly to the camera model so it's clearly visible in the dark void
+            headGlowMaterials.Clear();
+            Color initEmission = Color.Lerp(Color.white, GetPhaseColor(CurrentPhase), 0.55f) * 0.45f;
+            Renderer[] headRenderers = headVisual.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < headRenderers.Length; i++)
+            {
+                Material[] mats = headRenderers[i].materials;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    if (mats[m] == null) continue;
+                    if (mats[m].HasProperty("_EmissionColor"))
+                    {
+                        mats[m].EnableKeyword("_EMISSION");
+                        mats[m].SetColor("_EmissionColor", initEmission);
+                        headGlowMaterials.Add(mats[m]);
+                    }
+                    runtimeAssets.Add(mats[m]);
+                }
+            }
+        }
+        else
+        {
+            // Fallback placeholder if prefab is not yet assigned in Inspector
+            GameObject fallback = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fallback.name = "CompanionHeadFallback";
+            Destroy(fallback.GetComponent<Collider>());
+            fallback.transform.SetParent(headMount.transform, false);
+            fallback.transform.localScale = new Vector3(1.1f, 0.7f, 1.3f);
+            fallback.GetComponent<MeshRenderer>().sharedMaterial = armorMat;
+        }
+
+        // 3. Invisible Protective Energy Shield around the Companion Head
+        GameObject shieldObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        shieldObj.name = "CompanionHeadShield";
+        shieldObj.transform.SetParent(bossRoot.transform, false);
+        shieldObj.transform.localPosition = headLocalOffset;
+        shieldObj.transform.localScale = Vector3.one * shieldRadius;
+
+        Material shieldMat = CreateTransparentShieldMat(shieldFlashColor);
+        MeshRenderer shieldRend = shieldObj.GetComponent<MeshRenderer>();
+        shieldRend.sharedMaterial = shieldMat;
+        shieldRend.shadowCastingMode = ShadowCastingMode.Off;
+        shieldRend.receiveShadows = false;
+        shieldRend.enabled = false; // Completely invisible until shot!
+
+        BossHeadShield shieldComp = shieldObj.AddComponent<BossHeadShield>();
+        shieldComp.Initialize(shieldRend, shieldMat, shieldFlashColor, shieldFlashDuration);
+    }
+
+    private Material CreateTransparentShieldMat(Color color)
+    {
+        Shader s = Shader.Find("Universal Render Pipeline/Unlit");
+        if (s == null) s = Shader.Find("Sprites/Default");
+
+        Material mat = new Material(s);
+        mat.SetOverrideTag("RenderType", "Transparent");
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f); // Transparent
+        if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);     // Alpha
+        if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)RenderQueue.Transparent;
+
+        Color c = color;
+        c.a = 0f;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", c);
+
+        runtimeAssets.Add(mat);
+        return mat;
+    }
+
+    private class BossHeadShield : MonoBehaviour, IShootableTarget
+    {
+        private MeshRenderer shieldRenderer;
+        private Material shieldMaterial;
+        private Color baseColor;
+        private float flashDuration;
+        private Coroutine flashRoutine;
+
+        public void Initialize(MeshRenderer rend, Material mat, Color flashCol, float duration)
+        {
+            shieldRenderer = rend;
+            shieldMaterial = mat;
+            baseColor = flashCol;
+            flashDuration = Mathf.Max(0.08f, duration);
+        }
+
+        public void OnShot(RaycastHit hit, float damage, Vector3 shooterPosition)
+        {
+            SFXManager.Instance?.PlayBossShieldDeflect();
+
+            if (flashRoutine != null) StopCoroutine(flashRoutine);
+            flashRoutine = StartCoroutine(FlashRoutine());
+        }
+
+        private IEnumerator FlashRoutine()
+        {
+            if (shieldRenderer != null) shieldRenderer.enabled = true;
+
+            float elapsed = 0f;
+            while (elapsed < flashDuration)
+            {
+                if (Time.timeScale > 0f && !PauseMenuController.IsPaused)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                }
+
+                float t = Mathf.Clamp01(elapsed / flashDuration);
+                Color c = baseColor;
+                c.a = Mathf.Lerp(baseColor.a, 0f, t * t);
+
+                if (shieldMaterial != null)
+                {
+                    if (shieldMaterial.HasProperty("_BaseColor")) shieldMaterial.SetColor("_BaseColor", c);
+                    if (shieldMaterial.HasProperty("_Color")) shieldMaterial.SetColor("_Color", c);
+                }
+                yield return null;
+            }
+
+            if (shieldRenderer != null) shieldRenderer.enabled = false;
+            flashRoutine = null;
         }
     }
 
