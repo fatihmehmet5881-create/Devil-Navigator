@@ -41,6 +41,7 @@ public class CompanionCameraController : MonoBehaviour
 
     public Transform LookTarget => lookAtPoint != null ? lookAtPoint : transform;
     public bool IsAngryMode => isAngryMode;
+    public MeshRenderer LedRenderer => ledRenderer;
 
     private float lockedX;
     private float targetCeilingY;

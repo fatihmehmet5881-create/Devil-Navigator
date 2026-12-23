@@ -6,28 +6,28 @@ using UnityEngine.SceneManagement;
 [System.Serializable]
 public class QuestCheckpointData
 {
-    [Tooltip("RoomEntranceDoor'a verdiğin Quest Index ile birebir aynı olmalı (0..9).")]
+    [Tooltip("Must match the Quest Index assigned on RoomEntranceDoor (0..9).")]
     public int questIndex;
 
-    [Tooltip("Bu Quest'in ana oda objesi (örn: Quest0, Quest1...).")]
+    [Tooltip("Main room object for this quest (e.g., Quest0, Quest1...).")]
     public GameObject questRoom;
 
-    [Tooltip("Bu oda yüklenirken ekstra açık olması gereken obje varsa (örn: Quest0 için Corridor1).")]
+    [Tooltip("Optional extra objects that must be active when loading this room (e.g., Corridor1 for Quest0).")]
     public GameObject[] extraObjectsToEnable;
 
-    [Tooltip("Bu odanın girişindeki RoomEntranceDoor (Quest0 için boş bırak).")]
+    [Tooltip("RoomEntranceDoor at the entrance of this room (leave empty for Quest0).")]
     public RoomEntranceDoor entranceDoor;
 
-    [Tooltip("İsteğe bağlı: Boş bırakırsan oyuncu otomatik olarak giriş kapısının 2m önünde doğar.")]
+    [Tooltip("Optional: If left empty, the player automatically spawns 2m in front of the entrance door.")]
     public Transform customSpawnPoint;
 
-    [Tooltip("Bu odada A/D yan yürüme (Free Roam) açık mı?")]
+    [Tooltip("Whether A/D strafing (Free Roam) is enabled in this room.")]
     public bool enableFreeRoam = true;
 
-    [Tooltip("Bu odaya Continue ile dönüldüğünde çalacak müzik modu.")]
+    [Tooltip("Music mode to play when resuming this room via Continue.")]
     public MusicMode musicMode = MusicMode.Lab;
 
-    [Tooltip("Bu odaya Continue ile dönüldüğünde silah otomatik elde başlasın mı? (Quest 9 için aç)")]
+    [Tooltip("Whether the weapon starts automatically equipped on Continue load (enable for Quest 9).")]
     public bool giveWeaponOnLoad = false;
 }
 
@@ -178,13 +178,13 @@ public class Chapter1Manager : MonoBehaviour
     [System.Obsolete]
     private void ApplyCheckpointRuntimeState(QuestCheckpointData target)
     {
-        // 1. Giris kapisini sessizce kilitle
+        // 1. Silently lock the entrance door
         if (target.entranceDoor != null)
         {
             target.entranceDoor.LockDoorForCheckpointLoad();
         }
 
-        // 2. Oyuncuyu hedef konuma isinla
+        // 2. Warp player to target spawn point
         if (playerNavController == null)
         {
             playerNavController = FindFirstObjectByType<PlayerNavController>();
@@ -233,13 +233,13 @@ public class Chapter1Manager : MonoBehaviour
             playerNavController.SetFreeRoam(target.enableFreeRoam);
         }
 
-        // 3. O odanin muzik modunu baslat
+        // 3. Start this room's music mode
         if (SyncedMusicPlayer.Instance != null)
         {
             SyncedMusicPlayer.Instance.SetMusicMode(target.musicMode);
         }
 
-        // 4. Silahi ve kayitli mermi/sarjor/can durumunu birebir geri yukle
+        // 4. Restore weapon and saved ammo/magazine/health state
         if (playerInventoryWeapon == null && playerNavController != null)
         {
             playerInventoryWeapon = playerNavController.GetComponent<PlayerInventoryWeapon>();

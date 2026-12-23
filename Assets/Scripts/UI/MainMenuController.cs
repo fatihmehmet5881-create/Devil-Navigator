@@ -32,6 +32,7 @@ public class MainMenuController : MonoBehaviour
 
     [Header("Audio")]
     [SerializeField] private AudioClip clickSound;
+    [SerializeField] private AudioSource menuMusicSource;
     [Range(0f, 1f)] [SerializeField] private float clickVolume = 0.65f;
 
     private AudioSource uiAudioSource;
@@ -154,10 +155,12 @@ public class MainMenuController : MonoBehaviour
         fadeCanvasGroup.blocksRaycasts = true;
 
         float elapsed = 0f;
+        float startVol = menuMusicSource != null ? menuMusicSource.volume : 0f;
         while (elapsed < fadeOutDuration)
         {
             elapsed += Time.unscaledDeltaTime;
             fadeCanvasGroup.alpha = Mathf.Clamp01(elapsed / fadeOutDuration);
+            if (menuMusicSource != null) menuMusicSource.volume = Mathf.Lerp(startVol, 0f, elapsed / fadeOutDuration);
             yield return null;
         }
 

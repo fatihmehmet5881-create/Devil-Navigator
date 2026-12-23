@@ -35,6 +35,14 @@ public class Chapter2RunnerController : MonoBehaviour
     [SerializeField] private float glitchDodgeDuration = 0.65f;
     [SerializeField] private float glitchDodgeCooldown = 1.35f;
 
+    [Header("Chapter 2 Ending & Chapter 3 Transition")]
+    [SerializeField] private string nextChapterSceneName = "Chapter3";
+    [Tooltip("Optional: Assign a custom room prefab. If left empty, a dark labyrinth room is built automatically.")]
+    [SerializeField] private GameObject chapter3LandingRoomPrefab;
+    [SerializeField] private float finalDropDistance = 32f;
+    [SerializeField] private float lookAroundDuration = 4.5f;
+    [SerializeField] private float endingFadeOutDuration = 1.5f;
+
     private float glitchDodgeTimer = 0f;
     private float glitchCooldownTimer = 0f;
     private int savedBossPhase = 1;
@@ -55,6 +63,7 @@ public class Chapter2RunnerController : MonoBehaviour
     [Range(0.15f, 1f)] [SerializeField] private float easySelectionTimeScale = 0.28f;
     [Range(0.15f, 1f)] [SerializeField] private float mediumSelectionTimeScale = 0.45f;
     [Range(0.15f, 1f)] [SerializeField] private float hardSelectionTimeScale = 0.65f;
+    [Range(0f, 0.4f)] [SerializeField] private float slowMoMaxTintAlpha = 0.09f;
     [SerializeField] private float timeScaleTransitionSpeed = 14f;
 
     [Header("Jump Physics & Difficulty Timing")]
@@ -122,12 +131,21 @@ public class Chapter2RunnerController : MonoBehaviour
     private GameObject selectionBarRoot;
     private Image selectionBarFill;
     private TMP_Text jumpHintText;
+    private int jumpHintShownCount = 0;
+    private int lastJumpHintSegmentIndex = -1;
+    private int pathShatteredShownCount = 0;
+    private int laneObliteratedShownCount = 0;
     private TMP_Text statusBannerText;
     private TMP_Text tierIndicatorText;
     private CanvasGroup damageFlashGroup;
     private CanvasGroup slowMoTintGroup;
     private Coroutine statusBannerRoutine;
     private Coroutine cameraShakeRoutine;
+    private CanvasGroup glitchOverlayGroup;
+    private RectTransform[] glitchBars;
+    private float glitchFovBoost = 0f;
+    private float glitchCameraRoll = 0f;
+    private Coroutine glitchVisualRoutine;
 
     [System.Obsolete]
     void Start()
@@ -332,13 +350,7 @@ public class Chapter2RunnerController : MonoBehaviour
     private IEnumerator ResumeFromCheckpointRoutine(GeneratedTrackSegment cpSeg)
     {
         state = RunnerState.CheckpointHold;
-
-        string partText = cpSeg.nextPartLabel == Chapter2PartPhase.Part2 ? "PART 2" : "PART 1";
-        string tierText = cpSeg.nextTierLabel.ToString().ToUpperInvariant();
-        ShowStatusBanner($"{partText} — {tierText} MODE", GetTierColor(cpSeg.nextTierLabel), 2.0f);
-
         yield return new WaitForSeconds(0.85f);
-
         state = RunnerState.Running;
     }
 
@@ -427,11 +439,6 @@ public class Chapter2RunnerController : MonoBehaviour
         SnapshotCheckpointWeaponState();
         GameSaveManager.SaveProgress(SceneManager.GetActiveScene().name, 0, playerInventoryWeapon);
 
-        string startBanner = activePartPhase == Chapter2PartPhase.Part2
-            ? "PART 2 — WEAPON ONLINE"
-            : "PART 1 — EASY";
-        ShowStatusBanner(startBanner, new Color(0.18f, 0.92f, 1f), 1.8f);
-
         state = RunnerState.CheckpointHold;
         yield return new WaitForSeconds(landingPauseBeforeRun);
 
@@ -491,7 +498,7 @@ public class Chapter2RunnerController : MonoBehaviour
         cameraPitch = Mathf.Clamp(cameraPitch, -75f, 75f);
 
         playerTransform.rotation = Quaternion.Euler(0f, cameraYaw, 0f);
-        playerCameraTransform.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
+        playerCameraTransform.localRotation = Quaternion.Euler(cameraPitch, 0f, glitchCameraRoll);
     }
 
     private void HandleJumpInputBuffer()
@@ -661,7 +668,7 @@ public class Chapter2RunnerController : MonoBehaviour
             RunnerAmmoPickup ammo = fork.lockedBranch.AmmoPickup;
             if (ammo != null && !ammo.IsCollected && Mathf.Abs(distInSeg - fork.lockedBranch.AmmoDistAlongSegment) <= 1.8f)
             {
-                if (ammo.TryCollect(playerInventoryWeapon))
+                if (ammo.TryCollect(playerInventoryWeapon) && activePartPhase == Chapter2PartPhase.Part2)
                 {
                     ShowStatusBanner("+1 MAGAZINE", new Color(0.18f, 1f, 0.55f), 1.2f);
                 }
@@ -776,7 +783,10 @@ public class Chapter2RunnerController : MonoBehaviour
             {
                 hoveredBranch.TriggerTrapDrop(true);
                 TriggerCameraShake(0.22f, 0.14f);
-                ShowStatusBanner("PATH BLOCKED — SWITCH LANE!", new Color(1f, 0.25f, 0.28f), 0.9f);
+                if (activePartPhase == Chapter2PartPhase.Part1)
+                {
+                    ShowStatusBanner("PATH BLOCKED — SWITCH LANE!", new Color(1f, 0.25f, 0.28f), 0.9f);
+                }
                 HideSelectionUI();
             }
             else if (hoveredBranch.SelectionProgress >= 1f)
@@ -869,23 +879,15 @@ public class Chapter2RunnerController : MonoBehaviour
                 {
                     bossController.StartBossIntro(1);
                 }
-                ShowStatusBanner("PART 3 — COMPANION PURSUIT!", new Color(0.85f, 0.25f, 1f), 2.5f);
-            }
-            else
-            {
-                ShowStatusBanner("PART 2 — WEAPON EQUIPPED!", new Color(1f, 0.85f, 0.2f), 2.4f);
             }
         }
         else if (seg.nextTierLabel != seg.difficulty)
         {
             UpdateTierHUD(activePartPhase, seg.nextTierLabel);
-            string tierMsg = $"CHECKPOINT {seg.checkpointNumber} — {seg.nextTierLabel.ToString().ToUpperInvariant()} MODE";
-            ShowStatusBanner(tierMsg, GetTierColor(seg.nextTierLabel), 2.2f);
         }
         else
         {
             UpdateTierHUD(activePartPhase, seg.difficulty);
-            ShowStatusBanner($"CHECKPOINT {seg.checkpointNumber} SAVED", new Color(0.18f, 1f, 0.55f), 1.8f);
         }
     }
 
@@ -986,7 +988,7 @@ public class Chapter2RunnerController : MonoBehaviour
         if (slowMoTintGroup != null)
         {
             float slowAmount = Mathf.InverseLerp(1f, 0.25f, currentTimeScale);
-            slowMoTintGroup.alpha = Mathf.Lerp(slowMoTintGroup.alpha, slowAmount * 0.22f, Time.unscaledDeltaTime * 10f);
+            slowMoTintGroup.alpha = Mathf.Lerp(slowMoTintGroup.alpha, slowAmount * slowMoMaxTintAlpha, Time.unscaledDeltaTime * 10f);
         }
     }
 
@@ -1010,7 +1012,7 @@ public class Chapter2RunnerController : MonoBehaviour
         {
             float slowAmount = Mathf.InverseLerp(1f, 0.25f, currentTimeScale);
             float runBoost = state == RunnerState.Running ? runningFovBoost : 0f;
-            float targetFov = baseCameraFov + runBoost - (slowAmount * slowMoFovPull);
+            float targetFov = baseCameraFov + runBoost + glitchFovBoost - (slowAmount * slowMoFovPull);
             playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, Time.unscaledDeltaTime * 8f);
         }
 
@@ -1045,7 +1047,6 @@ public class Chapter2RunnerController : MonoBehaviour
         bool showHint = false;
         bool isDropJump = false;
 
-
         if (seg != null && (seg.type == Part1SegmentType.JumpGap || seg.type == Part1SegmentType.DropJump))
         {
             if (seg.isBossBreakableRoad && !seg.bossBreakTriggered)
@@ -1053,10 +1054,21 @@ public class Chapter2RunnerController : MonoBehaviour
                 jumpHintText.gameObject.SetActive(false);
                 return;
             }
+
             float distToEdge = seg.gapStartDist - distanceAlongSegment;
             if (distToEdge <= 11f && distToEdge >= -0.4f)
             {
-                showHint = true;
+                if (seg.index == lastJumpHintSegmentIndex)
+                {
+                    showHint = true;
+                }
+                else if (jumpHintShownCount < 5)
+                {
+                    lastJumpHintSegmentIndex = seg.index;
+                    jumpHintShownCount++;
+                    showHint = true;
+                }
+
                 isDropJump = seg.type == Part1SegmentType.DropJump;
             }
         }
@@ -1112,10 +1124,7 @@ public class Chapter2RunnerController : MonoBehaviour
 
     private void UpdateTierHUD(Chapter2PartPhase phase, Part1Difficulty diff)
     {
-        if (tierIndicatorText == null) return;
-        string partLabel = phase == Chapter2PartPhase.Part2 ? "PART 2" : "PART 1";
-        tierIndicatorText.text = $"{partLabel}  |  {diff.ToString().ToUpperInvariant()}";
-        tierIndicatorText.color = GetTierColor(diff);
+        if (tierIndicatorText != null) tierIndicatorText.gameObject.SetActive(false);
     }
 
     private void TriggerCameraShake(float duration, float magnitude)
@@ -1224,6 +1233,7 @@ public class Chapter2RunnerController : MonoBehaviour
         tierRect.anchoredPosition = new Vector2(36f, -28f);
         tierRect.sizeDelta = new Vector2(420f, 44f);
         tierIndicatorText.fontStyle = FontStyles.Bold;
+        tierIndicatorText.gameObject.SetActive(false);
 
         crosshairText = CreateTMP("RunnerCrosshair", hudRoot.transform, "+", 38f, TextAlignmentOptions.Center);
         RectTransform cRect = crosshairText.rectTransform;
@@ -1296,6 +1306,42 @@ public class Chapter2RunnerController : MonoBehaviour
         damageFlashGroup = flashObj.AddComponent<CanvasGroup>();
         damageFlashGroup.alpha = 0f;
         damageFlashGroup.blocksRaycasts = false;
+
+        // Glitch Dodge Overlay (cyan/magenta horizontal tear bars)
+        GameObject glitchObj = new GameObject("GlitchDodgeOverlay", typeof(RectTransform));
+        glitchObj.transform.SetParent(hudRoot.transform, false);
+        RectTransform gRect = glitchObj.GetComponent<RectTransform>();
+        gRect.anchorMin = Vector2.zero;
+        gRect.anchorMax = Vector2.one;
+        gRect.offsetMin = Vector2.zero;
+        gRect.offsetMax = Vector2.zero;
+
+        Image gTint = glitchObj.AddComponent<Image>();
+        gTint.color = new Color(0.12f, 0.85f, 1f, 0.14f);
+        gTint.raycastTarget = false;
+
+        glitchOverlayGroup = glitchObj.AddComponent<CanvasGroup>();
+        glitchOverlayGroup.alpha = 0f;
+        glitchOverlayGroup.blocksRaycasts = false;
+
+        const int barCount = 6;
+        glitchBars = new RectTransform[barCount];
+        for (int i = 0; i < barCount; i++)
+        {
+            GameObject bar = new GameObject($"GlitchBar_{i}", typeof(RectTransform));
+            bar.transform.SetParent(glitchObj.transform, false);
+            RectTransform bRect = bar.GetComponent<RectTransform>();
+            bRect.anchorMin = new Vector2(0f, 0.5f);
+            bRect.anchorMax = new Vector2(1f, 0.5f);
+            bRect.sizeDelta = new Vector2(0f, 14f);
+
+            Image bImg = bar.AddComponent<Image>();
+            bImg.color = (i % 2 == 0)
+                ? new Color(0.1f, 0.95f, 1f, 0.45f)
+                : new Color(1f, 0.15f, 0.75f, 0.40f);
+            bImg.raycastTarget = false;
+            glitchBars[i] = bRect;
+        }
     }
 
     private TMP_Text CreateTMP(string name, Transform parent, string text, float fontSize, TextAlignmentOptions align)
@@ -1322,8 +1368,64 @@ public class Chapter2RunnerController : MonoBehaviour
             glitchCooldownTimer = glitchDodgeCooldown;
             SFXManager.Instance?.PlayGlitchDodge();
             TriggerCameraShake(0.18f, 0.12f);
-            ShowStatusBanner("GLITCH DODGE!", new Color(0.2f, 0.95f, 1f), 0.55f);
+            if (glitchVisualRoutine != null) StopCoroutine(glitchVisualRoutine);
+            glitchVisualRoutine = StartCoroutine(GlitchDodgeVisualRoutine());
+            if (bossController != null && bossController.CurrentPhase == 1)
+            {
+                ShowStatusBanner("GLITCH DODGE!", new Color(0.2f, 0.95f, 1f), 0.55f);
+            }
         }
+    }
+
+    private IEnumerator GlitchDodgeVisualRoutine()
+    {
+        float elapsed = 0f;
+        float duration = Mathf.Max(0.15f, glitchDodgeDuration);
+        float flickerTimer = 0f;
+
+        while (elapsed < duration)
+        {
+            if (!PauseMenuController.IsPaused)
+            {
+                float dt = Time.unscaledDeltaTime;
+                elapsed += dt;
+                flickerTimer -= dt;
+
+                float t = Mathf.Clamp01(elapsed / duration);
+                float intensity = 1f - (t * t);
+
+                glitchFovBoost = 10f * intensity;
+
+                if (flickerTimer <= 0f)
+                {
+                    flickerTimer = 0.045f;
+                    glitchCameraRoll = Random.Range(-4.5f, 4.5f) * intensity;
+
+                    if (glitchOverlayGroup != null)
+                    {
+                        glitchOverlayGroup.alpha = Random.Range(0.55f, 1f) * intensity;
+                    }
+
+                    if (glitchBars != null)
+                    {
+                        for (int i = 0; i < glitchBars.Length; i++)
+                        {
+                            if (glitchBars[i] == null) continue;
+                            float randY = Random.Range(-500f, 500f);
+                            float randH = Random.Range(6f, 28f);
+                            glitchBars[i].anchoredPosition = new Vector2(Random.Range(-40f, 40f), randY);
+                            glitchBars[i].sizeDelta = new Vector2(0f, randH);
+                        }
+                    }
+                }
+            }
+            yield return null;
+        }
+
+        glitchFovBoost = 0f;
+        glitchCameraRoll = 0f;
+        if (glitchOverlayGroup != null) glitchOverlayGroup.alpha = 0f;
+        glitchVisualRoutine = null;
     }
 
     private void UpdatePhase3BossTrackBreaking()
@@ -1368,7 +1470,11 @@ public class Chapter2RunnerController : MonoBehaviour
                         targetRoad.breakableRoadSectionObj.SetActive(false);
                     }
                     TriggerCameraShake(0.28f, 0.18f);
-                    ShowStatusBanner("PATH SHATTERED — JUMP!", new Color(1f, 0.18f, 0.22f), 1.3f);
+                    if (pathShatteredShownCount < 3)
+                    {
+                        pathShatteredShownCount++;
+                        ShowStatusBanner("PATH SHATTERED — JUMP!", new Color(1f, 0.18f, 0.22f), 1.3f);
+                    }
                 });
             }
             return;
@@ -1430,7 +1536,11 @@ public class Chapter2RunnerController : MonoBehaviour
                 {
                     if (branchToDestroy != null) branchToDestroy.DestroyBranchByBossLaser();
                     TriggerCameraShake(0.22f, 0.14f);
-                    ShowStatusBanner("LANE OBLITERATED!", new Color(1f, 0.18f, 0.22f), 1.1f);
+                    if (laneObliteratedShownCount < 3)
+                    {
+                        laneObliteratedShownCount++;
+                        ShowStatusBanner("LANE OBLITERATED!", new Color(1f, 0.18f, 0.22f), 1.1f);
+                    }
                 });
             }
         }
@@ -1441,7 +1551,6 @@ public class Chapter2RunnerController : MonoBehaviour
         savedBossPhase = newPhase;
         SnapshotCheckpointWeaponState();
         SFXManager.Instance?.PlayCheckpointComplete();
-        ShowStatusBanner($"BOSS PHASE {newPhase} — CHECKPOINT SAVED", new Color(0.8f, 0.35f, 1f), 2.2f);
         trackGenerator.ClearSegmentsAheadOf(currentSegmentIndex);
     }
 
@@ -1456,22 +1565,167 @@ public class Chapter2RunnerController : MonoBehaviour
     private void HandleBossDefeatedCollapse()
     {
         state = RunnerState.RunCompleted;
-        ShowStatusBanner("COMPANION DESTROYED — FALLING INTO LABYRINTH...", new Color(0.65f, 0.25f, 1f), 4.0f);
         StartCoroutine(FinalCollapseDropRoutine());
     }
 
     private IEnumerator FinalCollapseDropRoutine()
     {
-        TriggerCameraShake(1.2f, 0.35f);
+        if (bossController != null) bossController.StopBoss();
+        if (playerInventoryWeapon != null) playerInventoryWeapon.SetWeaponEquipped(false);
+        SetRunnerHudVisible(false);
+
+        TriggerCameraShake(0.8f, 0.25f);
+
+        float startY = playerTransform.position.y;
+        float floorY = startY - Mathf.Max(15f, finalDropDistance);
+        float targetPivotY = floorY + footToPivotOffset;
+
+        // 1. Spawn Chapter 3 landing room directly beneath the player
+        Vector3 roomPos = new Vector3(playerTransform.position.x, floorY, playerTransform.position.z);
+        Quaternion roomRot = Quaternion.LookRotation(lastPathForward, Vector3.up);
+        SpawnChapter3LandingRoom(roomPos, roomRot);
+
+        // 2. Fall down into the room
         float fallSpeed = 0f;
-        float elapsed = 0f;
-        while (elapsed < 3.0f)
+        while (playerTransform.position.y > targetPivotY)
         {
-            elapsed += Time.deltaTime;
-            fallSpeed += 22f * Time.deltaTime;
-            playerTransform.position += Vector3.down * (fallSpeed * Time.deltaTime);
+            fallSpeed += 26f * Time.deltaTime;
+            Vector3 pos = playerTransform.position;
+            pos.y = Mathf.Max(targetPivotY, pos.y - fallSpeed * Time.deltaTime);
+            playerTransform.position = pos;
             yield return null;
         }
-        // Ready for Chapter 3 scene load once Chapter3 scene is created!
+
+        // 3. Heavy landing impact + camera crouch/recovery animation
+        SFXManager.Instance?.PlayCubeDrop();
+        TriggerCameraShake(0.45f, 0.32f);
+
+        if (playerCameraTransform != null)
+        {
+            Vector3 impactedPos = baseCameraLocalPos + Vector3.down * 0.75f;
+            float dipElapsed = 0f;
+            while (dipElapsed < 0.16f)
+            {
+                dipElapsed += Time.deltaTime;
+                playerCameraTransform.localPosition = Vector3.Lerp(baseCameraLocalPos, impactedPos, dipElapsed / 0.16f);
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(0.35f);
+
+            float standElapsed = 0f;
+            while (standElapsed < 0.85f)
+            {
+                standElapsed += Time.deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, standElapsed / 0.85f);
+                playerCameraTransform.localPosition = Vector3.Lerp(impactedPos, baseCameraLocalPos, t);
+                yield return null;
+            }
+            playerCameraTransform.localPosition = baseCameraLocalPos;
+        }
+
+        // 4. Give the player time to look around the dark room
+        yield return new WaitForSeconds(Mathf.Max(1f, lookAroundDuration));
+
+        // 5. Fade screen to black and load Chapter 3
+        yield return StartCoroutine(FadeOutAndLoadSceneRoutine(nextChapterSceneName));
+    }
+
+    private void SpawnChapter3LandingRoom(Vector3 floorCenter, Quaternion rot)
+    {
+        if (chapter3LandingRoomPrefab != null)
+        {
+            Instantiate(chapter3LandingRoomPrefab, floorCenter, rot);
+            return;
+        }
+
+        // Procedural dark eerie labyrinth room fallback
+        GameObject room = new GameObject("Chapter3_LandingRoom");
+        room.transform.position = floorCenter;
+        room.transform.rotation = rot;
+
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) lit = Shader.Find("Standard");
+
+        Material wallMat = new Material(lit);
+        if (wallMat.HasProperty("_BaseColor")) wallMat.SetColor("_BaseColor", new Color(0.06f, 0.06f, 0.08f, 1f));
+        if (wallMat.HasProperty("_Smoothness")) wallMat.SetFloat("_Smoothness", 0.15f);
+
+        Material floorMat = new Material(lit);
+        if (floorMat.HasProperty("_BaseColor")) floorMat.SetColor("_BaseColor", new Color(0.04f, 0.04f, 0.05f, 1f));
+        if (floorMat.HasProperty("_Smoothness")) floorMat.SetFloat("_Smoothness", 0.25f);
+
+        void MakeBox(string n, Vector3 localPos, Vector3 scale, Material mat)
+        {
+            GameObject c = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            c.name = n;
+            c.transform.SetParent(room.transform, false);
+            c.transform.localPosition = localPos;
+            c.transform.localScale = scale;
+            c.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
+        // Floor, 3 solid walls, and a dark labyrinth corridor opening ahead
+        MakeBox("Floor", new Vector3(0f, -0.5f, 4f), new Vector3(14f, 1f, 22f), floorMat);
+        MakeBox("BackWall", new Vector3(0f, 3.5f, -7f), new Vector3(14f, 8f, 1f), wallMat);
+        MakeBox("LeftWall", new Vector3(-7f, 3.5f, 4f), new Vector3(1f, 8f, 22f), wallMat);
+        MakeBox("RightWall", new Vector3(7f, 3.5f, 4f), new Vector3(1f, 8f, 22f), wallMat);
+
+        // Front wall split with a dark doorway leading into the labyrinth
+        MakeBox("FrontWallL", new Vector3(-4.5f, 3.5f, 10f), new Vector3(5f, 8f, 1f), wallMat);
+        MakeBox("FrontWallR", new Vector3(4.5f, 3.5f, 10f), new Vector3(5f, 8f, 1f), wallMat);
+        MakeBox("FrontWallTop", new Vector3(0f, 6f, 10f), new Vector3(4f, 3f, 1f), wallMat);
+
+        // Dim eerie overhead point light
+        GameObject lightObj = new GameObject("RoomDimLight");
+        lightObj.transform.SetParent(room.transform, false);
+        lightObj.transform.localPosition = new Vector3(0f, 5.2f, 2f);
+        Light pt = lightObj.AddComponent<Light>();
+        pt.type = LightType.Point;
+        pt.color = new Color(0.75f, 0.18f, 0.22f);
+        pt.intensity = 12f;
+        pt.range = 18f;
+    }
+
+    private IEnumerator FadeOutAndLoadSceneRoutine(string sceneName)
+    {
+        GameObject fadeCanvasObj = new GameObject("Chapter2EndingFadeCanvas");
+        Canvas canvas = fadeCanvasObj.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 999;
+
+        GameObject imgObj = new GameObject("FadeImage", typeof(RectTransform));
+        imgObj.transform.SetParent(fadeCanvasObj.transform, false);
+        RectTransform rect = imgObj.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        Image img = imgObj.AddComponent<Image>();
+        img.color = Color.black;
+
+        CanvasGroup cg = imgObj.AddComponent<CanvasGroup>();
+        cg.alpha = 0f;
+        cg.blocksRaycasts = true;
+
+        float elapsed = 0f;
+        float dur = Mathf.Max(0.1f, endingFadeOutDuration);
+        while (elapsed < dur)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            cg.alpha = Mathf.Clamp01(elapsed / dur);
+            yield return null;
+        }
+        cg.alpha = 1f;
+
+        AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
+        if (asyncLoad != null)
+        {
+            while (!asyncLoad.isDone)
+            {
+                yield return null;
+            }
+        }
     }
 }

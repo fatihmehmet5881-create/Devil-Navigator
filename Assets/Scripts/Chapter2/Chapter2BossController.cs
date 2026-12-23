@@ -80,6 +80,8 @@ public class Chapter2BossController : MonoBehaviour
     private Material armorMat;
     private Material armorAccentMat;
     private readonly List<Material> headGlowMaterials = new List<Material>();
+    private Material headLedMaterial;
+    private float headLedTimer = 0f;
     private readonly List<UnityEngine.Object> runtimeAssets = new List<UnityEngine.Object>();
 
     // HUD
@@ -128,6 +130,7 @@ public class Chapter2BossController : MonoBehaviour
 
         bossRoot.SetActive(true);
         bossHudCanvas.SetActive(true);
+        SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.BossPhase3);
         UpdatePhaseVisualColors();
         RefreshBossHUD();
 
@@ -277,6 +280,7 @@ public class Chapter2BossController : MonoBehaviour
     void Update()
     {
         if (State == BossState.Inactive || PauseMenuController.IsPaused || playerTransform == null) return;
+        UpdateHeadStatusLed();
 
         if (armorRingRoot != null)
         {
@@ -469,7 +473,6 @@ public class Chapter2BossController : MonoBehaviour
             UpdatePhaseVisualColors();
             RefreshBossHUD();
             OnPhaseChanged?.Invoke(3);
-            SyncedMusicPlayer.Instance?.SetMusicMode(MusicMode.BossPhase3);
             CompanionDialogueManager.Instance?.StartAutoDialogue("Ch2_Phase3", 2.0f, true);
         }
     }
@@ -614,6 +617,24 @@ public class Chapter2BossController : MonoBehaviour
         }
     }
 
+    private void UpdateHeadStatusLed()
+    {
+        if (headLedMaterial == null) return;
+
+        Color activeColor = State == BossState.DefeatedSequence ? deathBeamColor : GetPhaseColor(CurrentPhase);
+        float interval = CurrentPhase == 1 ? 0.38f : (CurrentPhase == 2 ? 0.22f : 0.12f);
+
+        headLedTimer += Time.unscaledDeltaTime;
+        float brightness = (Mathf.FloorToInt(headLedTimer / interval) % 2 == 0) ? 1f : 0f;
+
+        Color baseColor = Color.Lerp(activeColor * 0.12f, activeColor, brightness);
+        Color emissionColor = activeColor * (3.8f * brightness);
+
+        if (headLedMaterial.HasProperty("_BaseColor")) headLedMaterial.SetColor("_BaseColor", baseColor);
+        if (headLedMaterial.HasProperty("_Color")) headLedMaterial.SetColor("_Color", baseColor);
+        if (headLedMaterial.HasProperty("_EmissionColor")) headLedMaterial.SetColor("_EmissionColor", emissionColor);
+    }
+
     private void SetLaserColor(Color c)
     {
         if (laserMat == null) return;
@@ -640,7 +661,7 @@ public class Chapter2BossController : MonoBehaviour
         }
         if (vulnerableHintText != null)
         {
-            vulnerableHintText.gameObject.SetActive(IsVulnerable);
+            vulnerableHintText.gameObject.SetActive(IsVulnerable && CurrentPhase == 1);
         }
     }
 
@@ -891,6 +912,18 @@ public class Chapter2BossController : MonoBehaviour
             headVisual.transform.localRotation = Quaternion.identity;
             headVisual.transform.localScale = Vector3.one;
 
+            // Grab the Companion Camera's status LED before stripping Chapter 1 scripts
+            CompanionCameraController camCtrl = headVisual.GetComponentInChildren<CompanionCameraController>(true);
+            MeshRenderer ledRend = camCtrl != null ? camCtrl.LedRenderer : null;
+            headLedMaterial = null;
+            if (ledRend != null)
+            {
+                headLedMaterial = ledRend.material;
+                headLedMaterial.EnableKeyword("_EMISSION");
+                headLedMaterial.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                runtimeAssets.Add(headLedMaterial);
+            }
+
             // Strip Chapter 1 scripts and colliders so it acts purely as the boss's head visual
             MonoBehaviour[] scripts = headVisual.GetComponentsInChildren<MonoBehaviour>(true);
             for (int i = 0; i < scripts.Length; i++) Destroy(scripts[i]);
@@ -904,6 +937,8 @@ public class Chapter2BossController : MonoBehaviour
             Renderer[] headRenderers = headVisual.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < headRenderers.Length; i++)
             {
+                if (headRenderers[i] == ledRend) continue; // Keep LED controlled by UpdateHeadStatusLed()
+
                 Material[] mats = headRenderers[i].materials;
                 for (int m = 0; m < mats.Length; m++)
                 {

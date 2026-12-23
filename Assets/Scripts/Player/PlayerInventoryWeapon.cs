@@ -84,6 +84,10 @@ public class PlayerInventoryWeapon : MonoBehaviour
     private GameObject hotbarPanel;
     private Image[] slotBackgrounds;
     private TMP_Text[] slotLabels;
+    private Image[] slotBorders;
+    private Image[] slotAccentBars;
+    private Image[] slotKeyBadges;
+    private TMP_Text[] slotKeyTexts;
     private GameObject ammoPanel;
     private TMP_Text ammoText;
     private TMP_Text crosshairText;
@@ -466,14 +470,19 @@ public class PlayerInventoryWeapon : MonoBehaviour
         crossRect.sizeDelta = new Vector2(120f, 120f);
         crosshairText.color = crosshairColor;
 
-        // 2. Bottom-center Hotbar Slots
+        // 2. Bottom-center Hotbar Slots (Sleek Framed Tactical Cards)
         int slots = Mathf.Max(1, hotbarSlotCount);
         slotBackgrounds = new Image[slots];
         slotLabels = new TMP_Text[slots];
+        slotBorders = new Image[slots];
+        slotAccentBars = new Image[slots];
+        slotKeyBadges = new Image[slots];
+        slotKeyTexts = new TMP_Text[slots];
 
-        float slotSize = 86f;
+        float slotWidth = 128f;
+        float slotHeight = 52f;
         float spacing = 14f;
-        float totalWidth = slots * slotSize + (slots - 1) * spacing;
+        float totalWidth = slots * slotWidth + (slots - 1) * spacing;
 
         hotbarPanel = CreateUIObject("Hotbar", hudRoot.transform);
         RectTransform hotbarRect = hotbarPanel.GetComponent<RectTransform>();
@@ -481,37 +490,84 @@ public class PlayerInventoryWeapon : MonoBehaviour
         hotbarRect.anchorMax = new Vector2(0.5f, 0f);
         hotbarRect.pivot = new Vector2(0.5f, 0f);
         hotbarRect.anchoredPosition = new Vector2(0f, 28f);
-        hotbarRect.sizeDelta = new Vector2(totalWidth, slotSize);
+        hotbarRect.sizeDelta = new Vector2(totalWidth, slotHeight);
 
         for (int i = 0; i < slots; i++)
         {
+            // Outer neon frame
             GameObject slotObj = CreateUIObject($"Slot_{i + 1}", hotbarPanel.transform);
             RectTransform rect = slotObj.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0f, 0.5f);
             rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(0f, 0.5f);
-            rect.sizeDelta = new Vector2(slotSize, slotSize);
-            rect.anchoredPosition = new Vector2(i * (slotSize + spacing), 0f);
+            rect.sizeDelta = new Vector2(slotWidth, slotHeight);
+            rect.anchoredPosition = new Vector2(i * (slotWidth + spacing), 0f);
 
-            Image bg = slotObj.AddComponent<Image>();
-            bg.color = new Color(0.08f, 0.09f, 0.12f, 0.72f);
+            Image borderImg = slotObj.AddComponent<Image>();
+            borderImg.color = new Color(0.18f, 0.24f, 0.32f, 0.85f);
+            borderImg.raycastTarget = false;
+            slotBorders[i] = borderImg;
+
+            // Inner dark glass panel (2px inset for crisp frame)
+            GameObject innerObj = CreateUIObject("InnerBG", slotObj.transform);
+            RectTransform innerRect = innerObj.GetComponent<RectTransform>();
+            innerRect.anchorMin = Vector2.zero;
+            innerRect.anchorMax = Vector2.one;
+            innerRect.offsetMin = new Vector2(2f, 2f);
+            innerRect.offsetMax = new Vector2(-2f, -2f);
+
+            Image bg = innerObj.AddComponent<Image>();
+            bg.color = new Color(0.05f, 0.07f, 0.11f, 0.88f);
+            bg.raycastTarget = false;
             slotBackgrounds[i] = bg;
 
-            TMP_Text keyNum = CreateText($"Key_{i + 1}", slotObj.transform, (i + 1).ToString(), 20, TextAlignmentOptions.TopLeft);
+            // Bottom glowing accent strip
+            GameObject accentObj = CreateUIObject("AccentBar", innerObj.transform);
+            RectTransform accentRect = accentObj.GetComponent<RectTransform>();
+            accentRect.anchorMin = new Vector2(0f, 0f);
+            accentRect.anchorMax = new Vector2(1f, 0f);
+            accentRect.pivot = new Vector2(0.5f, 0f);
+            accentRect.anchoredPosition = Vector2.zero;
+            accentRect.sizeDelta = new Vector2(0f, 4f);
+
+            Image accentImg = accentObj.AddComponent<Image>();
+            accentImg.color = new Color(0.18f, 0.24f, 0.32f, 0.7f);
+            accentImg.raycastTarget = false;
+            slotAccentBars[i] = accentImg;
+
+            // Left keycap badge (1, 2, 3)
+            GameObject badgeObj = CreateUIObject("KeyBadge", innerObj.transform);
+            RectTransform badgeRect = badgeObj.GetComponent<RectTransform>();
+            badgeRect.anchorMin = new Vector2(0f, 0.5f);
+            badgeRect.anchorMax = new Vector2(0f, 0.5f);
+            badgeRect.pivot = new Vector2(0f, 0.5f);
+            badgeRect.anchoredPosition = new Vector2(8f, 2f);
+            badgeRect.sizeDelta = new Vector2(26f, 26f);
+
+            Image badgeImg = badgeObj.AddComponent<Image>();
+            badgeImg.color = new Color(0.12f, 0.16f, 0.22f, 0.95f);
+            badgeImg.raycastTarget = false;
+            slotKeyBadges[i] = badgeImg;
+
+            TMP_Text keyNum = CreateText($"Key_{i + 1}", badgeObj.transform, (i + 1).ToString(), 16, TextAlignmentOptions.Center);
             RectTransform keyRect = keyNum.GetComponent<RectTransform>();
             keyRect.anchorMin = Vector2.zero;
             keyRect.anchorMax = Vector2.one;
-            keyRect.offsetMin = new Vector2(8f, 4f);
-            keyRect.offsetMax = new Vector2(-6f, -4f);
-            keyNum.color = new Color(0.75f, 0.8f, 0.85f, 0.9f);
+            keyRect.offsetMin = Vector2.zero;
+            keyRect.offsetMax = Vector2.zero;
+            keyNum.fontStyle = FontStyles.Bold;
+            keyNum.color = new Color(0.65f, 0.72f, 0.80f, 1f);
+            slotKeyTexts[i] = keyNum;
 
-            TMP_Text label = CreateText($"Label_{i + 1}", slotObj.transform, "-", 20, TextAlignmentOptions.Center);
+            // Item label on the right
+            TMP_Text label = CreateText($"Label_{i + 1}", innerObj.transform, "--", 18, TextAlignmentOptions.MidlineLeft);
             RectTransform labelRect = label.GetComponent<RectTransform>();
             labelRect.anchorMin = Vector2.zero;
             labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = new Vector2(4f, 6f);
-            labelRect.offsetMax = new Vector2(-4f, -14f);
-            label.color = Color.white;
+            labelRect.offsetMin = new Vector2(44f, 4f);
+            labelRect.offsetMax = new Vector2(-8f, 0f);
+            label.fontStyle = FontStyles.Bold;
+            label.color = new Color(0.45f, 0.52f, 0.62f, 0.85f);
             slotLabels[i] = label;
         }
 
@@ -597,10 +653,33 @@ public class PlayerInventoryWeapon : MonoBehaviour
             hotbarPanel.SetActive(IsHoldingAnyItem);
             if (IsHoldingAnyItem && slotBackgrounds != null && slotBackgrounds.Length > 0)
             {
-                slotLabels[0].text = HasWeapon ? "GUN" : "-";
-                slotBackgrounds[0].color = IsWeaponEquipped
-                    ? new Color(0.16f, 0.55f, 0.85f, 0.9f)
-                    : new Color(0.08f, 0.09f, 0.12f, 0.72f);
+                bool activeSlot0 = IsWeaponEquipped;
+                slotLabels[0].text = HasWeapon ? "GUN" : "--";
+                slotLabels[0].color = activeSlot0 ? Color.white : new Color(0.45f, 0.52f, 0.62f, 0.85f);
+
+                slotBackgrounds[0].color = activeSlot0
+                    ? new Color(0.05f, 0.14f, 0.22f, 0.94f)
+                    : new Color(0.05f, 0.07f, 0.11f, 0.85f);
+
+                if (slotBorders != null && slotBorders[0] != null)
+                    slotBorders[0].color = activeSlot0
+                        ? new Color(0.12f, 0.85f, 1f, 1f)
+                        : new Color(0.18f, 0.24f, 0.32f, 0.85f);
+
+                if (slotAccentBars != null && slotAccentBars[0] != null)
+                    slotAccentBars[0].color = activeSlot0
+                        ? new Color(0.12f, 0.85f, 1f, 1f)
+                        : new Color(0.18f, 0.24f, 0.32f, 0.7f);
+
+                if (slotKeyBadges != null && slotKeyBadges[0] != null)
+                    slotKeyBadges[0].color = activeSlot0
+                        ? new Color(0.12f, 0.85f, 1f, 1f)
+                        : new Color(0.12f, 0.16f, 0.22f, 0.95f);
+
+                if (slotKeyTexts != null && slotKeyTexts[0] != null)
+                    slotKeyTexts[0].color = activeSlot0
+                        ? new Color(0.03f, 0.06f, 0.10f, 1f)
+                        : new Color(0.65f, 0.72f, 0.80f, 1f);
             }
         }
 

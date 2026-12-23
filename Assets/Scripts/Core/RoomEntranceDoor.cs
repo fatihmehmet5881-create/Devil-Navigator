@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 public class RoomEntranceDoor : MonoBehaviour
 {
     [Header("Auto-Save Settings")]
-    [Tooltip("Bu kapının açıldığı Quest numarası (Quest1 için 1, Quest2 için 2...).")]
+    [Tooltip("Quest index for the room this door leads into (1 for Quest1, 2 for Quest2...).")]
     [SerializeField] private int questIndex = 1;
     [SerializeField] private bool autoSaveOnEnter = true;
 

@@ -1040,7 +1040,7 @@ GameObject:
   - component: {fileID: 724662544}
   - component: {fileID: 724662546}
   m_Layer: 0
-  m_Name: Part1
+  m_Name: AllParts
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1096,6 +1096,7 @@ MonoBehaviour:
   easySelectionTimeScale: 0.28
   mediumSelectionTimeScale: 0.45
   hardSelectionTimeScale: 0.65
+  slowMoMaxTintAlpha: 0.09
   timeScaleTransitionSpeed: 12
   jumpVelocity: 10.5
   gravity: 26
